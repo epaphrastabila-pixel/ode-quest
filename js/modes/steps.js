@@ -4,6 +4,7 @@ import { rich, tex } from '../engine/tex.js';
 import { parse, toTex, equivalent, numberMatches, ExprError } from '../engine/expr.js';
 import { plot } from '../engine/plot.js';
 import { rows as ttRows, evalF, texF } from '../engine/discrete.js';
+import { codeStep, predictStep, enhanceCode } from './code.js';
 
 const h = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d; };
 const cooling = (p, t) => p.Tm + (p.T0 - p.Tm) * Math.exp(-p.k * t);
@@ -18,6 +19,7 @@ function plotBox(spec) {
 // ---------- learn ----------
 function learn(step) {
   const el = h(`<div class="learn">${rich(step.html)}</div>`);
+  enhanceCode(el);
   let after;
   if (step.plot) { const p = plotBox(step.plot); el.appendChild(p.el); after = () => p.draw(); }
   if (step.career) {
@@ -321,6 +323,6 @@ function tt(step, ctx) {
   };
 }
 
-export const STEP_TYPES = { learn, mcq, input, mn, sort, fit, sim, lab, order, tt };
+export const STEP_TYPES = { learn, mcq, input, mn, sort, fit, sim, lab, order, tt, code: codeStep, predict: predictStep };
 /** 'gen' steps create a fresh question: step.make(rand) returns a normal step */
 export const resolveStep = (s, rand = Math.random) => (s.type === 'gen' ? { ...s.make(rand), generated: true } : s);

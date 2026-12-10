@@ -12,6 +12,7 @@ import { runArena, runBoard } from './modes/duel.js';
 import { createClient } from './net/supa.js';
 import { SUPABASE } from './net/config.js';
 import { rows as ttRows, evalF } from './engine/discrete.js';
+import { run as runC } from './engine/c.js';
 
 const KEY = 'odequest.v1';
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
@@ -47,6 +48,8 @@ function answer(root, step, correct) {
       root.querySelectorAll('.ttc').forEach((c, i) => { const v = (correct ? want[i] : !want[i]) ? 'T' : 'F'; for (let k = 0; k < 3 && c.textContent !== v; k++) c.click(); });
       break;
     }
+    case 'code': { const ta = q('.cstep textarea'); ta.value = correct ? step.solution : step.starter; fire(ta); break; }
+    case 'predict': { const ta = q('.pin'); ta.value = correct ? runC(step.code, { stdin: step.stdin || '', now: 1700000000 }).out : 'zzz wrong'; fire(ta); break; }
     case 'order': {
       const n = step.items.length, seq = correct ? [...Array(n).keys()] : [...Array(n).keys()].reverse();
       const first = [...root.querySelectorAll('.oitem')].find((b) => b.querySelector('.orank').textContent === '1'); if (first) first.click(); // undo an earlier attempt
@@ -97,7 +100,7 @@ async function playFlashcards(host, worlds) {
   let exited = false, n = 0;
   runFlashcards(root, worlds, { onExit: () => { exited = true; } });
   let g = 0;
-  for (; g < 300 && !exited; g++) {
+  for (; g < 1000 && !exited; g++) {
     await tick(2);
     const flip = root.querySelector('.btn.flip'), grade = root.querySelector('.grade.good'), back = root.querySelector('.btn.back');
     if (flip) flip.click(); else if (grade) { grade.click(); n++; } else if (back) back.click();

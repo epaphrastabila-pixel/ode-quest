@@ -5,12 +5,13 @@ import { runLevel } from './modes/runner.js';
 import { runFlashcards } from './modes/flashcards.js';
 import { isMuted, setMuted } from './engine/sfx.js';
 import { runArena, runBoard } from './modes/duel.js';
+import { playground } from './modes/code.js';
 import { syncPlayer, isConfigured, getProfile } from './net/online.js';
 
 const root = document.getElementById('app');
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const TYPE_ICON = { quest: '📖', puzzle: '🧩', sim: '🔬', mission: '🕵️', boss: '👹' };
-const TYPE_NAME = { quest: 'Lesson', puzzle: 'Step puzzle', sim: 'Simulation', mission: 'Real-world mission', boss: 'Boss battle' };
+const TYPE_ICON = { quest: '📖', puzzle: '🧩', sim: '🔬', mission: '🕵️', boss: '👹', project: '🛠️', lab: '🧪' };
+const TYPE_NAME = { quest: 'Lesson', puzzle: 'Step puzzle', sim: 'Simulation', mission: 'Real-world mission', boss: 'Boss battle', project: 'Project: build & run', lab: 'Coding lab' };
 
 // ---- unlock rules ---- (?preview in the URL unlocks everything, for lecturers/testing)
 const PREVIEW = new URLSearchParams(location.search).has('preview');
@@ -57,8 +58,26 @@ function route() {
   const chrome = { header: topbar, bindTop, go, worlds: unlockedWorlds() };
   if (page === 'arena') return runArena(root, chrome);
   if (page === 'board') return runBoard(root, chrome);
+  if (page === 'lab') return labScreen();
   if (page === 'cards') return runFlashcards(root, unlockedWorlds(), { onExit: () => go('#/') });
   home();
+}
+
+const LAB_EXAMPLES = {
+  'Hello': '#include <stdio.h>\n\nint main() {\n    printf("Hello, KNUST!\\n");\n    return 0;\n}\n',
+  'Input & output': '#include <stdio.h>\n\nint main() {\n    int age;\n    printf("How old are you? ");\n    scanf("%d", &age);\n    printf("In 5 years you will be %d\\n", age + 5);\n    return 0;\n}\n',
+  'Loop': '#include <stdio.h>\n\nint main() {\n    for (int i = 1; i <= 5; i++) {\n        printf("%d x 3 = %d\\n", i, i * 3);\n    }\n    return 0;\n}\n',
+  'Function': '#include <stdio.h>\n\nint square(int x) {\n    return x * x;\n}\n\nint main() {\n    printf("%d\\n", square(7));\n    return 0;\n}\n',
+  'Array': '#include <stdio.h>\n\nint main() {\n    int a[5] = {4, 8, 15, 16, 23};\n    int sum = 0;\n    for (int i = 0; i < 5; i++) sum += a[i];\n    printf("Sum = %d\\n", sum);\n    return 0;\n}\n',
+  'Pointer swap': '#include <stdio.h>\n\nvoid swap(int *a, int *b) {\n    int t = *a;\n    *a = *b;\n    *b = t;\n}\n\nint main() {\n    int x = 3, y = 8;\n    swap(&x, &y);\n    printf("x = %d, y = %d\\n", x, y);\n    return 0;\n}\n',
+};
+function labScreen() {
+  root.innerHTML = `${topbar('#/')}<main class="wrap"><h2>🧪 C Lab</h2><p class="muted small">Your own C playground. It runs offline and saves your code on this device. ▶ Run asks for input when your program uses scanf; 👣 Step through explains every line.</p>
+    <div class="labex">${Object.keys(LAB_EXAMPLES).map((k) => `<button type="button" class="btn ghost" data-k="${esc(k)}">${esc(k)}</button>`).join(' ')}</div><div class="labpg"></div></main>`;
+  bindTop();
+  const pg = playground(LAB_EXAMPLES.Hello, { id: 'lab', title: 'Scratchpad' });
+  root.querySelector('.labpg').appendChild(pg.el);
+  root.querySelectorAll('.labex button').forEach((b) => { b.onclick = () => { if (pg.code.trim() === '' || confirm('Replace your code with this example?')) pg.code = LAB_EXAMPLES[b.dataset.k]; }; });
 }
 
 function topbar(back) {
@@ -87,6 +106,7 @@ function home() {
       ${nx ? `<a class="btn primary big" href="#/play/${nx.l.id}">▶ ${store.get().xp ? 'Continue' : 'Start'}: ${nx.l.title}</a><div class="muted small">${nx.w.icon} ${nx.w.name} · ${TYPE_NAME[nx.l.type]}</div>` : '<div class="muted">🎉 All available worlds cleared! More worlds are coming.</div>'}
     </section>
     <section class="tiles">
+      ${course.id === 'coe281' ? '<a class="tile" href="#/lab"><div class="ti">🧪</div><div><b>C Lab</b><span>Free playground: write, run and step through any C program</span></div></a>' : ''}
       <a class="tile" href="#/cards"><div class="ti">🃏</div><div><b>Flashcards</b><span>${due ? `${due} due for review` : 'All caught up'}</span></div>${due ? `<em class="badge">${due}</em>` : ''}</a>
       <div class="tile radar"><div class="ti">📡</div><div><b>Exam radar</b><span>Accuracy per topic: weakest first</span>
         <div class="rbars">${course.worlds.filter((w) => !w.comingSoon).map((w) => { const m = store.mastery(w.id); return `<div class="rb"><span>${w.icon}</span><div class="rtrack"><div style="width:${m === null ? 0 : m * 100}%;background:${m === null ? 'transparent' : m < 0.6 ? '#f87171' : m < 0.8 ? '#fbbf24' : '#34d399'}"></div></div><small>${m === null ? '—' : Math.round(m * 100) + '%'}</small></div>`; }).join('')}</div></div></div>

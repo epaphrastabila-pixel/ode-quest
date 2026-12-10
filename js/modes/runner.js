@@ -5,7 +5,7 @@ import { STEP_TYPES, resolveStep } from './steps.js';
 import { sfx } from '../engine/sfx.js';
 
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const TYPE_ICON = { quest: '📖', puzzle: '🧩', sim: '🔬', mission: '🕵️', boss: '👹' };
+const TYPE_ICON = { quest: '📖', puzzle: '🧩', sim: '🔬', mission: '🕵️', boss: '👹', project: '🛠️', lab: '🧪' };
 
 export function runLevel(root, world, level, { onExit, onDone }) {
   const boss = level.type === 'boss';
@@ -31,6 +31,7 @@ export function runLevel(root, world, level, { onExit, onDone }) {
   $('.quit').onclick = () => { stopTimer(); onExit(); };
 
   const keyHandler = (e) => {
+    if (e.target.tagName === 'TEXTAREA' || (e.target.closest && e.target.closest('.cpg, .stepper'))) return;
     if (e.target.tagName === 'INPUT' && e.key !== 'Enter') return;
     if (e.key === 'Enter') { const b = fbbtns.querySelector('button.primary:not([disabled])'); if (b && e.target.tagName !== 'INPUT') { e.preventDefault(); b.click(); } }
     else cur?.keys?.(e.key);

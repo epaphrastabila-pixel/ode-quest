@@ -1,4 +1,4 @@
-# ODE Quest: KNUST course games (MATH 251 Differential Equations · COE 253 Discrete Structures)
+# ODE Quest: KNUST course games (MATH 251 Differential Equations · COE 253 Discrete Structures · COE 281 C Programming)
 
 **▶ Play now:** https://epaphrastabila-pixel.github.io/ode-quest/ (works on any phone or PC browser; *Add to Home screen* installs it and it then works offline)
 
@@ -8,6 +8,9 @@ A learning game for KNUST courses. It follows the course slides topic by topic, 
 |---|---|
 | **MATH 251** Differential Equations (Dr F. A. Wireko) | 11 worlds, one per lecture |
 | **COE 253** Discrete Structures (Dr P. A. Kwabi) | 1 Logic · 2 Equivalence & arguments · 3 Quantifiers · 4 Proof methods · 5 Sets · 6 Relations · 7 Functions · 8 Sequences, sums & induction · 9 Big-O (bonus) |
+| **COE 281** C Programming (Dr (Mrs) T-S.M.A. Adjaidoo) | 1 Intro to programming · 2 C basics · 3 Variables & types · 4 Operators · 5 Input/output · 6 Decisions · 7 Loops · 8 Functions (Lab 6 ATM) · 9 Arrays · 10 Pointers · 11 Strings |
+
+**Write real C in the browser.** COE 281 has a built-in C runner (`js/engine/c.js`, checked against gcc in the tests): every lesson example has ▶ Try it, programs pause for `scanf` input, 👣 Step through explains each line and shows the variables, and beginner mistakes get plain-English errors (missing `;`, `&` in scanf, out-of-bounds, NULL…). Each lecture ends with a 🛠️ project the student writes and runs; it is checked against fixed and random hidden tests. A free 🧪 C Lab is on the course home.
 
 **Learn the method, not the answer.** COE 253 worlds have a 🎲 *Practice drill*: every question is generated fresh (random truth tables, sets, relations, functions, sequences…), and the answers are computed by `js/engine/discrete.js`, never typed in. Every past-paper question (mid-sem 2024/25) has a step-by-step level, each topic has a “how to attack any question like this” recipe and memory hooks, and slide slips are pointed out gently where they would mislead.
 

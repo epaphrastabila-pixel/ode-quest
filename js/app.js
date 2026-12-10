@@ -1,4 +1,4 @@
-import { course, findLevel } from './content/index.js';
+import { course, courses, setCourse, courseOfWorld, findLevel } from './content/index.js';
 import { store } from './engine/store.js';
 import { rich } from './engine/tex.js';
 import { runLevel } from './modes/runner.js';
@@ -37,9 +37,20 @@ window.addEventListener('hashchange', route);
 function route() {
   const [, page, arg] = location.hash.split('/');
   window.scrollTo(0, 0);
-  if (page === 'w') return worldScreen(course.worlds.find((w) => w.id === arg));
+  if (page === 'w') { const c = courseOfWorld(arg); if (c && c !== course) setCourse(c.id); return worldScreen(course.worlds.find((w) => w.id === arg)); }
+  if (page === 'courses') return chooser();
+  if (page === 'course') { setCourse(arg); return go('#/'); }
+  if (page === 'drill') {
+    const c = courseOfWorld(arg); if (c && c !== course) setCourse(c.id);
+    const w = course.worlds.find((x) => x.id === arg);
+    if (!w || !w.drills?.length || !worldUnlocked(w)) return go('#/');
+    const n = 10, steps = Array.from({ length: n }, (_, i) => w.drills[i % w.drills.length]).sort(() => Math.random() - 0.5);
+    const level = { id: `${w.id}-drill`, type: 'quest', title: `Practice drill: ${w.name}`, steps };
+    return runLevel(root, w, level, { onExit: () => go(`#/w/${w.id}`), onDone: () => { syncPlayer(); go(`#/w/${w.id}`); } });
+  }
   if (page === 'play') {
     const f = findLevel(arg);
+    if (f && f.course !== course) setCourse(f.course.id);
     if (!f || !levelUnlocked(f.world, f.index)) return go('#/');
     return runLevel(root, f.world, f.level, { onExit: () => go(`#/w/${f.world.id}`), onDone: () => { syncPlayer(); go(`#/w/${f.world.id}`); } });
   }
@@ -71,8 +82,8 @@ function home() {
   root.innerHTML = `
     ${topbar()}
     <section class="hero">
-      <div class="course">${course.code} · ${course.title}</div>
-      <h1>Master ODEs one level at a time.</h1>
+      <a class="course switch" href="#/courses" title="Change subject">${course.code} · ${course.title} ▾</a>
+      <h1>${course.tagline}</h1>
       ${nx ? `<a class="btn primary big" href="#/play/${nx.l.id}">▶ ${store.get().xp ? 'Continue' : 'Start'}: ${nx.l.title}</a><div class="muted small">${nx.w.icon} ${nx.w.name} · ${TYPE_NAME[nx.l.type]}</div>` : '<div class="muted">🎉 All available worlds cleared! More worlds are coming.</div>'}
     </section>
     <section class="tiles">
@@ -92,9 +103,25 @@ function home() {
           ${w.comingSoon ? '<em class="soon">Coming soon</em>' : `<div class="wprog"><div style="width:${max ? (st / max) * 100 : 0}%"></div></div><small>★ ${st}/${max}</small>`}</div></a>`;
       }).join('')}
     </section>
-    <footer class="foot">Built for KNUST students · content follows the MATH 251 lecture slides<br><button class="linkish reset">Reset progress</button></footer>`;
+    <footer class="foot">Built for KNUST students · content follows the ${course.code} lecture slides (${course.lecturer})<br><a class="linkish" href="#/courses">📚 Other subjects (${courses.length})</a> · <button class="linkish reset">Reset progress</button></footer>`;
   bindTop();
   root.querySelector('.reset').onclick = () => { if (confirm('Erase all progress, XP and flashcard history?')) { store.reset(); home(); } };
+}
+
+// ---- subject chooser ----
+function chooser() {
+  root.innerHTML = `
+    ${topbar('#/')}
+    <section class="hero"><h1>Choose a subject</h1><p class="muted">Your XP, streak and duels are shared across subjects.</p></section>
+    <section class="chooser">
+      ${courses.map((c) => {
+        const levels = c.worlds.flatMap((w) => w.levels), done = levels.filter((l) => store.level(l.id)?.done).length;
+        return `<a class="course-card ${c === course ? 'on' : ''}" href="#/course/${c.id}" style="--cc:${c.color}">
+          <div class="cbig">${c.icon}</div>
+          <div><b>${c.code} · ${c.title}</b><span>${c.lecturer} · ${c.worlds.length} world${c.worlds.length > 1 ? 's' : ''} · ${done}/${levels.length} levels done</span>${c === course ? '<span>▶ playing now</span>' : ''}</div></a>`;
+      }).join('')}
+    </section>`;
+  bindTop();
 }
 
 // ---- a world's level path ----
@@ -106,6 +133,7 @@ function worldScreen(w) {
       <div class="wbig">${w.icon}</div>
       <div><div class="wnum">World ${w.num}</div><h1>${w.name}</h1><p>${rich(w.blurb)}</p><div class="src">📑 ${w.source}</div></div>
     </section>
+    ${w.drills?.length ? `<a class="tile drill" href="#/drill/${w.id}" style="margin:0 0 14px"><div class="ti">🎲</div><div><b>Practice drill</b><span>10 brand-new questions every time: train the method, not the memory. Unlimited.</span></div></a>` : ''}
     <section class="path" style="--wc:${w.color}">
       ${w.levels.map((l, i) => {
         const open = levelUnlocked(w, i), rec = store.level(l.id);

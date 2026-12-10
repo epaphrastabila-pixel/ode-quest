@@ -1,5 +1,6 @@
 // Duel Arena (1v1 vs a classmate over Supabase, or offline practice vs a Ghost) and the class leaderboard.
 import { rich } from '../engine/tex.js';
+import { course, courses, courseOfWorld } from '../content/index.js';
 import { store } from '../engine/store.js';
 import { sfx } from '../engine/sfx.js';
 import { STEP_TYPES } from './steps.js';
@@ -27,7 +28,7 @@ export function runArena(root, { header, bindTop, go, worlds }) {
       </div>
       <div class="card">
         <h3>🆕 Create a duel</h3>
-        <label>Topic <select class="tin wsel">${worlds.map((w) => `<option value="${w.id}">${w.icon} World ${w.num}: ${esc(w.name)}</option>`).join('')}<option value="mix">🌍 Whole course (mixed)</option></select></label>
+        <label>Topic <select class="tin wsel">${worlds.map((w) => `<option value="${w.id}">${w.icon} World ${w.num}: ${esc(w.name)}</option>`).join('')}<option value="${online.mixId(course)}">🌍 Whole course (mixed)</option></select></label>
         <button class="btn primary create">Create &amp; get a code</button>
         <div class="msg cmsg"></div>
       </div>
@@ -40,7 +41,7 @@ export function runArena(root, { header, bindTop, go, worlds }) {
       <div class="card">
         <h3>👻 Practice vs Ghost <small class="muted">(offline)</small></h3>
         <p class="muted small">A bot that answers like an average student. Good warm-up before a real duel.</p>
-        <label>Topic <select class="tin gsel">${worlds.map((w) => `<option value="${w.id}">${w.icon} World ${w.num}: ${esc(w.name)}</option>`).join('')}<option value="mix">🌍 Whole course (mixed)</option></select></label>
+        <label>Topic <select class="tin gsel">${worlds.map((w) => `<option value="${w.id}">${w.icon} World ${w.num}: ${esc(w.name)}</option>`).join('')}<option value="${online.mixId(course)}">🌍 Whole course (mixed)</option></select></label>
         <button class="btn ghost ghostgo">Start practice duel</button>
       </div>
       <details class="card setup" ${ready ? '' : 'open'}>
@@ -125,8 +126,9 @@ function waitingRoom(root, opts) {
 // ============================== the duel itself ==============================
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function topicName(id) {
-  if (id === 'mix') return 'Whole course';
-  const w = online.duelPool(id)[0]?.world; return w ? `World ${w.num}: ${w.name}` : id;
+  const c = courses.find((x) => online.mixId(x) === id);
+  if (c) return `${c.code}: whole course`;
+  const w = online.duelPool(id)[0]?.world; return w ? `${courseOfWorld(id)?.code} · World ${w.num}: ${w.name}` : id;
 }
 
 // Opponent providers share one shape: push(my progress) and pull() → duel JSON (as returned by the server)

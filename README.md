@@ -1,8 +1,15 @@
-# ODE Quest (MATH 251: Differential Equations)
+# ODE Quest: KNUST course games (MATH 251 Differential Equations · COE 253 Discrete Structures)
 
 **▶ Play now:** https://epaphrastabila-pixel.github.io/ode-quest/ (works on any phone or PC browser; *Add to Home screen* installs it and it then works offline)
 
-A learning game for KNUST MATH 251. It follows the course slides topic by topic, using lessons, step puzzles, simulations, real-world missions, boss battles and spaced-repetition flashcards.
+A learning game for KNUST courses. It follows the course slides topic by topic, using lessons, step puzzles, simulations, real-world missions, boss battles and spaced-repetition flashcards. Tap the course name on the home screen to switch subjects, or share a direct link: `…/ode-quest/?course=coe253`.
+
+| Course | Worlds (learning order) |
+|---|---|
+| **MATH 251** Differential Equations (Dr F. A. Wireko) | 11 worlds, one per lecture |
+| **COE 253** Discrete Structures (Dr P. A. Kwabi) | 1 Logic · 2 Equivalence & arguments · 3 Quantifiers · 4 Proof methods · 5 Sets · 6 Relations · 7 Functions · 8 Sequences, sums & induction · 9 Big-O (bonus) |
+
+**Learn the method, not the answer.** COE 253 worlds have a 🎲 *Practice drill*: every question is generated fresh (random truth tables, sets, relations, functions, sequences…), and the answers are computed by `js/engine/discrete.js`, never typed in. Every past-paper question (mid-sem 2024/25) has a step-by-step level, each topic has a “how to attack any question like this” recipe and memory hooks, and slide slips are pointed out gently where they would mislead.
 
 ## Play
     ./play.sh          # starts a local server on port 8251 and opens the browser
@@ -14,17 +21,19 @@ No install and no dependencies: plain HTML/CSS/JS (ES modules). It works offline
 
 ## Test
     npm test             # checks every answer, and that every stored solution satisfies its ODE and conditions
-    tools/selftest.sh    # plays EVERY level, flashcard and a full online duel (against tools/mocksupa.py) in headless Firefox
+    tools/selftest.sh    # plays EVERY level, drill, flashcard and a full online duel (against tools/mocksupa.py) in headless Firefox
+    ONLY=coe253 tools/selftest.sh   # just one course (or ONLY=d6 for one world, ONLY=duels)
 
 Open `index.html?selftest` in a browser to watch the same playthrough (your saved progress is backed up and restored).
 
 ## Layout
-- `js/content/worldN.js`: all course content as data (lessons, problems, hints, flashcards). A new topic only needs a new file.
-- `js/engine/`: `expr.js` (answer checker), `tex.js` (math renderer), `plot.js` (graphs, slope fields), `store.js` (XP, streaks, SM-2 flashcards), `sfx.js`
-- `js/modes/`: `runner.js` (levels and boss battles), `steps.js` (step types: learn, mcq, input, mn, sort, fit, sim), `flashcards.js`
+- `js/content/index.js`: the list of courses. `js/content/worldN.js` (MATH 251) and `js/content/coe253/dN.js` (COE 253): all content as data. `coe253/gens.js`: question generators. A new course = a new folder + one entry in `index.js`.
+- `js/engine/`: `discrete.js` (logic formulas, sets, relations, functions: random generation + exact checking), `expr.js` (answer checker), `tex.js` (math renderer), `plot.js` (graphs, slope fields), `store.js` (XP, streaks, SM-2 flashcards), `sfx.js`
+- `js/modes/`: `runner.js` (levels and boss battles), `steps.js` (step types: learn, mcq, input, mn, sort, fit, sim, lab, order, tt (truth table), gen (generated)), `flashcards.js`
 
 ## Roadmap
 1. ✅ All 11 worlds (every lecture in sources/): basics, IVP/BVP, forms, substitutions, integrating factor/Bernoulli, exact, applications (RLC, cooling), 2nd-order homogeneous, undetermined coefficients / Wronskian / variation of parameters, systems & eigenvalues, non-homogeneous systems + a whole-course final boss
-2. ✅ Online: Duel Arena (1v1 vs classmates, + offline Ghost practice) and class leaderboard on Supabase. Setup: see `supabase/README.md`
-3. PASCO-style bosses (needs OCR of the scanned past questions: install tesseract when the connection allows)
-4. Packaging: Electron (Linux AppImage, Windows .exe) + Capacitor (Android APK): needs a faster connection
+2. ✅ COE 253 Discrete Structures: all slides (logic, sets, relations, functions, sequences, induction, asymptotics) + the 2024/25 mid-sem paper
+3. ✅ Online: Duel Arena (1v1 vs classmates, + offline Ghost practice) and class leaderboard on Supabase. Setup: see `supabase/README.md`
+4. MATH 251 PASCO-style bosses (needs OCR of the scanned past questions: install tesseract when the connection allows)
+5. Packaging: Electron (Linux AppImage, Windows .exe) + Capacitor (Android APK): needs a faster connection

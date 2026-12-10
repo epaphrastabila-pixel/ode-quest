@@ -2,7 +2,7 @@
 import { SUPABASE } from './config.js';
 import { createClient, OnlineError } from './supa.js';
 import { store } from '../engine/store.js';
-import { course } from '../content/index.js';
+import { courses } from '../content/index.js';
 
 const LS = typeof localStorage !== 'undefined' ? localStorage : null;
 const CFG_KEY = 'odequest.online', PROFILE_KEY = 'odequest.profile';
@@ -57,16 +57,20 @@ export function rng(seed) { // mulberry32
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const DUEL_TYPES = new Set(['mcq', 'input']);
+const DUEL_TYPES = new Set(['mcq', 'input', 'gen']);
+// "whole course" duel id: 'mix' for MATH 251 (kept for old duels), 'mix-<course>' for the others (≤ 16 chars for the server)
+export const mixId = (c) => (c.id === 'math251' ? 'mix' : `mix-${c.id}`);
 // boss questions are self-contained (no "problem" context needed), so duels draw from them
 export function duelPool(worldId) {
-  const worlds = worldId === 'mix' ? course.worlds.filter((w) => !w.comingSoon) : course.worlds.filter((w) => w.id === worldId);
-  return worlds.flatMap((w) => w.levels.filter((l) => l.type === 'boss').flatMap((l) => l.steps.filter((s) => DUEL_TYPES.has(s.type)).map((s) => ({ ...s, world: w }))));
+  const mixOf = courses.find((c) => mixId(c) === worldId);
+  const worlds = mixOf ? mixOf.worlds.filter((w) => !w.comingSoon) : courses.flatMap((c) => c.worlds).filter((w) => w.id === worldId);
+  return worlds.flatMap((w) => w.levels.filter((l) => l.type === 'boss').flatMap((l) => l.steps.filter((s) => DUEL_TYPES.has(s.type) && (s.type !== 'gen' || ['mcq', 'input'].includes(s.make(rng(7)).type))).map((s) => ({ ...s, world: w }))));
 }
 export function duelQuestions(worldId, seed, rounds) {
   const pool = duelPool(worldId), rand = rng(seed);
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  return pool.slice(0, Math.min(rounds, pool.length));
+  // generated questions use the same seeded rng, so both players still get identical questions
+  return pool.slice(0, Math.min(rounds, pool.length)).map((s) => (s.type === 'gen' ? { ...s.make(rand), world: s.world, generated: true } : s));
 }
 // 100 for a right answer + up to 50 speed bonus
 export const DUEL_TIME = 60;

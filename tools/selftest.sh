@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Plays every level in headless Firefox and prints the report. Usage: tools/selftest.sh
 cd "$(dirname "$0")/.."
-REPORT="$(mktemp)"; PROF="$HOME/snap/firefox/common/odeq-selftest-profile"; mkdir -p "$PROF"
+REPORT="$(mktemp)"; PROF="$(mktemp -d "$HOME/snap/firefox/common/odeq-st-XXXX")"
 python3 tools/devserver.py 8252 "$REPORT" & SRV=$!
 python3 tools/mocksupa.py 8253 & MOCK=$!
 sleep 1
-timeout 240 firefox --headless --no-remote --profile "$PROF" "http://127.0.0.1:8252/index.html?selftest&static&mock=http://127.0.0.1:8253${ONLY:+&only=$ONLY}" >/dev/null 2>&1 & FF=$!
-for i in $(seq 1 230); do [ -s "$REPORT" ] && break; sleep 1; done
-kill $FF $SRV $MOCK 2>/dev/null; wait 2>/dev/null
+timeout 900 firefox --headless --no-remote --profile "$PROF" "http://127.0.0.1:8252/index.html?selftest&static&mock=http://127.0.0.1:8253${ONLY:+&only=$ONLY}" >/dev/null 2>&1 & FF=$!
+for i in $(seq 1 890); do [ -s "$REPORT" ] && break; sleep 1; done
+kill $FF $SRV $MOCK 2>/dev/null; wait 2>/dev/null; rm -rf -- "$PROF"
 python3 - "$REPORT" <<'PY'
 import json, sys
 try: d = json.load(open(sys.argv[1]))

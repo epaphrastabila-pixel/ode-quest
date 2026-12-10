@@ -2,10 +2,32 @@
 // and every "verify" solution truly solves its ODE and conditions (numerical differentiation).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { course } from '../js/content/index.js';
+import { courses } from '../js/content/index.js';
+const course = { worlds: courses.flatMap((c) => c.worlds) };
 import { equivalent, numberMatches, compile, parse } from '../js/engine/expr.js';
 
 const steps = course.worlds.flatMap((w) => w.levels.flatMap((l) => l.steps.map((s) => ({ ...s, where: `${l.id}` }))));
+
+// every combination of slider positions (small grids), returns the first that passes check()
+export function solveSliders(s) {
+  const keys = Object.keys(s.controls);
+  const walk = (i, p) => {
+    if (i === keys.length) return s.check(p) ? p : null;
+    const [min, max, inc] = s.controls[keys[i]];
+    for (let k = 0; min + k * inc <= max + 1e-9; k++) { const r = walk(i + 1, { ...p, [keys[i]]: +(min + k * inc).toFixed(10) }); if (r) return r; }
+    return null;
+  };
+  return walk(0, { ...s.params });
+}
+
+test('order steps: distinct items, at least 3', () => {
+  for (const s of steps.filter((s) => s.type === 'order')) assert.ok(s.items.length >= 3 && new Set(s.items).size === s.items.length, s.where);
+});
+
+test('world and level ids are unique across all courses', () => {
+  const ids = course.worlds.flatMap((w) => [w.id, ...w.levels.map((l) => l.id), ...w.flashcards.map((f) => f.id)]);
+  assert.equal(new Set(ids).size, ids.length, ids.filter((x, i) => ids.indexOf(x) !== i).join());
+});
 
 test('every input step accepts its own answer', () => {
   for (const s of steps.filter((s) => s.type === 'input')) {
@@ -30,9 +52,8 @@ test('sliders can actually reach the target (fit & sim)', () => {
     assert.ok(ok, `${s.where} fit unreachable`);
   }
   for (const s of steps.filter((s) => s.type === 'sim' || s.type === 'lab')) {
-    const [key] = Object.keys(s.controls); const [min, max, inc] = s.controls[key]; let ok = false;
-    for (let v = min; v <= max + 1e-9; v += inc) if (s.check({ ...s.params, [key]: v })) ok = true;
-    assert.ok(ok, `${s.where} sim unreachable`);
+    assert.ok(solveSliders(s), `${s.where} sim unreachable`);
+    assert.ok(!s.check(s.params), `${s.where} already solved before the student moves anything`);
   }
 });
 

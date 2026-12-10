@@ -3,6 +3,7 @@
 import { rich, tex } from '../engine/tex.js';
 import { parse, toTex, equivalent, numberMatches, ExprError } from '../engine/expr.js';
 import { plot } from '../engine/plot.js';
+import { rows as ttRows, evalF, texF } from '../engine/discrete.js';
 
 const h = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d; };
 const cooling = (p, t) => p.Tm + (p.T0 - p.Tm) * Math.exp(-p.k * t);
@@ -100,7 +101,7 @@ function input(step, ctx) {
         else if (step.set) {
           const got = v.split(/[,;]|\band\b/).map((x) => x.trim()).filter(Boolean);
           const want = [...step.set];
-          ok = got.length === want.length && got.every((g) => { const k = want.findIndex((n) => numberMatches(g, n, { tol: step.tol })); if (k < 0) return false; want.splice(k, 1); return true; });
+          ok = step.ordered ? got.length === want.length && got.every((g, i) => numberMatches(g, want[i], { tol: step.tol })) : got.length === want.length && got.every((g) => { const k = want.findIndex((n) => numberMatches(g, n, { tol: step.tol })); if (k < 0) return false; want.splice(k, 1); return true; });
           if (!ok && got.length !== step.set.length) return { ok: false, retryable: got.length < step.set.length, msg: `Enter ${step.set.length} values separated by commas.` };
         }
         else if (step.nums) ok = step.nums.some((n) => numberMatches(v, n, { tol: step.tol }));
@@ -265,4 +266,61 @@ function lab(step, ctx) {
   };
 }
 
-export const STEP_TYPES = { learn, mcq, input, mn, sort, fit, sim, lab };
+// ---------- order: tap the items in the right sequence (authors list them in the correct order; shown shuffled) ----------
+function order(step, ctx) {
+  const n = step.items.length, idx = [...Array(n).keys()];
+  do { for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } } while (n > 1 && idx.every((v, i) => v === i));
+  const el = h(`<div class="q">${rich(step.q)}</div>${step.ends ? `<div class="oends"><span>${rich(step.ends[0])}</span><span>${rich(step.ends[1])}</span></div>` : ''}<div class="order">${idx.map((i) => `<button class="oitem" data-i="${i}"><em class="orank"></em><span>${rich(step.items[i])}</span></button>`).join('')}</div><div class="small muted ohint">Tap them in order. Tap a numbered one to undo from there.</div>`);
+  let seq = [];
+  const btns = [...el.querySelectorAll('.oitem')];
+  const paint = () => btns.forEach((b) => { const r = seq.indexOf(+b.dataset.i); b.querySelector('.orank').textContent = r >= 0 ? r + 1 : ''; b.classList.toggle('picked', r >= 0); });
+  btns.forEach((b) => b.addEventListener('click', () => {
+    if (el.classList.contains('locked')) return;
+    const i = +b.dataset.i, r = seq.indexOf(i);
+    seq = r >= 0 ? seq.slice(0, r) : [...seq, i];
+    btns.forEach((x) => x.classList.remove('wrong', 'right'));
+    paint(); ctx.ready(seq.length === n);
+  }));
+  return {
+    el,
+    check() {
+      let firstBad = -1;
+      seq.forEach((i, r) => { const ok = i === r; const b = btns.find((x) => +x.dataset.i === i); b.classList.toggle('right', ok); b.classList.toggle('wrong', !ok); if (!ok && firstBad < 0) firstBad = r; });
+      return { ok: firstBad < 0, msg: firstBad < 0 ? null : `Position ${firstBad + 1} onward is not right (marked red).` };
+    },
+    lock() { el.classList.add('locked'); },
+    reset() { el.classList.remove('locked'); },
+    reveal() { seq = [...Array(n).keys()]; paint(); btns.forEach((b) => { b.classList.remove('wrong'); b.classList.add('right'); }); el.classList.add('locked'); },
+    answer: rich(step.explain || step.items.join(' &lt; ')),
+  };
+}
+
+// ---------- tt: fill in a truth table. step.f is a formula AST (engine/discrete.js); step.given: helper columns shown filled ----------
+function tt(step, ctx) {
+  const vars = step.vars, R = ttRows(vars), given = step.given || [];
+  const want = R.map((r) => evalF(step.f, r)), pickd = R.map(() => null);
+  const T = (b) => (b ? 'T' : 'F');
+  const el = h(`<div class="q">${rich(step.q || 'Complete the last column (tap a cell to switch T / F).')}</div>
+    <div class="ttwrap"><table class="tt"><tr>${vars.map((v) => `<th>${tex(v)}</th>`).join('')}${given.map((g) => `<th class="g">${tex(texF(g))}</th>`).join('')}<th class="goal">${tex(step.label || texF(step.f))}</th></tr>
+    ${R.map((r, i) => `<tr>${vars.map((v) => `<td>${T(r[v])}</td>`).join('')}${given.map((g) => `<td class="g">${T(evalF(g, r))}</td>`).join('')}<td><button class="ttc" data-i="${i}">?</button></td></tr>`).join('')}</table></div>`);
+  const cells = [...el.querySelectorAll('.ttc')];
+  cells.forEach((c) => c.addEventListener('click', () => {
+    if (el.classList.contains('locked')) return;
+    const i = +c.dataset.i; pickd[i] = pickd[i] === null ? true : !pickd[i];
+    c.textContent = T(pickd[i]); c.classList.remove('wrong', 'right'); c.classList.toggle('isT', pickd[i]);
+    ctx.ready(pickd.every((x) => x !== null));
+  }));
+  const paint = () => cells.forEach((c, i) => { const ok = pickd[i] === want[i]; c.classList.toggle('right', ok); c.classList.toggle('wrong', !ok); });
+  return {
+    el,
+    check() { paint(); const bad = pickd.filter((x, i) => x !== want[i]).length; return { ok: !bad, msg: bad ? `${bad} row${bad > 1 ? 's are' : ' is'} wrong (red). ${step.hint || ''}` : null }; },
+    lock() { el.classList.add('locked'); },
+    reset() { el.classList.remove('locked'); },
+    reveal() { want.forEach((w, i) => { pickd[i] = w; cells[i].textContent = T(w); cells[i].classList.toggle('isT', w); }); paint(); el.classList.add('locked'); },
+    answer: rich(step.explain || `Column: ${want.map(T).join(', ')}`),
+  };
+}
+
+export const STEP_TYPES = { learn, mcq, input, mn, sort, fit, sim, lab, order, tt };
+/** 'gen' steps create a fresh question: step.make(rand) returns a normal step */
+export const resolveStep = (s, rand = Math.random) => (s.type === 'gen' ? { ...s.make(rand), generated: true } : s);

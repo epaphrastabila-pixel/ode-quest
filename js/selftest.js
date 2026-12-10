@@ -2,7 +2,8 @@
 // answers one step wrong first (to exercise retry / hearts), then every step correctly, and checks
 // that correct answers are accepted, wrong ones rejected, and that each level finishes with stars.
 // Progress in localStorage is backed up and restored, so a real player's save is never touched.
-import { course } from './content/index.js';
+import { courses } from './content/index.js';
+const course = { worlds: courses.flatMap((c) => c.worlds) };
 import { runLevel } from './modes/runner.js';
 import { runFlashcards } from './modes/flashcards.js';
 import { setMuted, isMuted } from './engine/sfx.js';
@@ -10,6 +11,7 @@ import { store } from './engine/store.js';
 import { runArena, runBoard } from './modes/duel.js';
 import { createClient } from './net/supa.js';
 import { SUPABASE } from './net/config.js';
+import { rows as ttRows, evalF } from './engine/discrete.js';
 
 const KEY = 'odequest.v1';
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
@@ -22,7 +24,7 @@ function answer(root, step, correct) {
   const fire = (el) => el.dispatchEvent(new Event('input'));
   switch (step.type) {
     case 'mcq': root.querySelector(`.opt[data-i="${correct ? step.answer : (step.answer + 1) % step.options.length}"]`).click(); break;
-    case 'input': { const i = q('.minput input'); i.value = correct ? (step.expr ?? (step.set ? [...step.set].reverse().join(', ') : String(step.nums ? step.nums[0] : step.num))) : '12345'; fire(i); break; }
+    case 'input': { const i = q('.minput input'); i.value = correct ? (step.expr ?? (step.set ? (step.ordered ? [...step.set] : [...step.set].reverse()).join(', ') : String(step.nums ? step.nums[0] : step.num))) : '12345'; fire(i); break; }
     case 'mn': { const [M, N] = root.querySelectorAll('.minput input'); M.value = correct ? step.f : '1'; N.value = '-1'; fire(M); fire(N); break; }
     case 'sort': root.querySelectorAll('.sitem').forEach((row, i) => row.querySelectorAll('button')[correct ? step.items[i][1] : (step.items[i][1] + 1) % step.buckets.length].click()); break;
     case 'fit': {
@@ -34,11 +36,21 @@ function answer(root, step, correct) {
     }
     case 'lab':
     case 'sim': {
-      const key = Object.keys(step.controls)[0], [min, max, inc] = step.controls[key], rg = q('input[type=range]');
-      let v = max;
-      if (correct) for (let k = 0; min + k * inc <= max + 1e-9; k++) { const x = min + k * inc; if (step.check({ ...step.params, [key]: x })) { v = x; break; } }
-      else v = step.check({ ...step.params, [key]: max }) ? min : max;
-      rg.value = v; fire(rg); break;
+      const keys = Object.keys(step.controls), rgs = root.querySelectorAll('input[type=range]');
+      const walk = (i, p) => { if (i === keys.length) return step.check(p) ? p : null; const [min, max, inc] = step.controls[keys[i]]; for (let k = 0; min + k * inc <= max + 1e-9; k++) { const r = walk(i + 1, { ...p, [keys[i]]: +(min + k * inc).toFixed(10) }); if (r) return r; } return null; };
+      const target = correct ? walk(0, { ...step.params }) : { ...step.params }; // the starting position is never a solution (unit-tested)
+      keys.forEach((k, i) => { rgs[i].value = target[k]; fire(rgs[i]); });
+      break;
+    }
+    case 'tt': {
+      const want = ttRows(step.vars).map((r) => evalF(step.f, r));
+      root.querySelectorAll('.ttc').forEach((c, i) => { const v = (correct ? want[i] : !want[i]) ? 'T' : 'F'; for (let k = 0; k < 3 && c.textContent !== v; k++) c.click(); });
+      break;
+    }
+    case 'order': {
+      const n = step.items.length, seq = correct ? [...Array(n).keys()] : [...Array(n).keys()].reverse();
+      const first = [...root.querySelectorAll('.oitem')].find((b) => b.querySelector('.orank').textContent === '1'); if (first) first.click(); // undo an earlier attempt
+      seq.forEach((i) => root.querySelector(`.oitem[data-i="${i}"]`).click()); break;
     }
   }
 }
@@ -181,25 +193,29 @@ export async function selftest() {
   const host = document.getElementById('st-host');
   const rows = [];
   const only = new URLSearchParams(location.search).get('only');
-  for (const w of course.worlds.filter((x) => !x.comingSoon && only !== 'duels')) {
-    for (const l of w.levels) {
+  // ?only=duels | ?only=<course id> | ?only=<world id>
+  const pickW = (w) => !only || only === w.id || courses.find((c) => c.id === only)?.worlds.includes(w);
+  for (const w of course.worlds.filter((x) => !x.comingSoon && only !== 'duels' && pickW(x))) {
+    const drill = w.drills?.length ? [{ id: `${w.id}-drill`, type: 'quest', title: 'Practice drill', steps: [...w.drills, ...w.drills].slice(0, 8) }] : [];
+    for (const l of [...w.levels, ...drill]) {
       let r;
       try { r = await playLevel(host, w, l); } catch (e) { r = { log: [`exception: ${e.message}`], stars: 0 }; }
       rows.push({ id: l.id, title: l.title, steps: l.steps.length, ...r });
     }
   }
   let cards = 0;
-  if (only !== 'duels') try { cards = await playFlashcards(host, course.worlds); } catch (e) { errors.push(`flashcards: ${e.message}`); }
+  const cardWorlds = course.worlds.filter((w) => only !== 'duels' && pickW(w));
+  if (only !== 'duels') try { cards = await playFlashcards(host, cardWorlds); } catch (e) { errors.push(`flashcards: ${e.message}`); }
   const mock = new URLSearchParams(location.search).get('mock');
-  const duels = await playDuels(host, mock);
-  rows.push({ id: mock ? 'duels+net' : 'duel-ghost', title: 'Duel Arena', steps: 0, stars: duels.log.length ? 0 : 3, log: duels.log });
+  const duels = !only || only === 'duels' ? await playDuels(host, mock) : { log: [] };
+  if (!only || only === 'duels') rows.push({ id: mock ? 'duels+net' : 'duel-ghost', title: 'Duel Arena', steps: 0, stars: duels.log.length ? 0 : 3, log: duels.log });
   // restore the real player's save
   if (saved === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, saved);
   store.reload();
   setMuted(wasMuted);
 
   const bad = rows.filter((r) => r.log.length || !r.stars);
-  const totalCards = course.worlds.reduce((n, w) => n + w.flashcards.length, 0);
+  const totalCards = cardWorlds.reduce((n, w) => n + w.flashcards.length, 0);
   if (only !== 'duels' && cards !== totalCards) errors.push(`flashcards: reviewed ${cards} of ${totalCards}`);
   const pass = !bad.length && !errors.length;
   // report to the dev server if present (tools/devserver.py); ignored otherwise

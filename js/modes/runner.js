@@ -1,7 +1,7 @@
 // Plays a level: quest / puzzle / sim / mission (learn-by-doing with retries) and boss battles (hearts + timer).
 import { rich } from '../engine/tex.js';
 import { store } from '../engine/store.js';
-import { STEP_TYPES } from './steps.js';
+import { STEP_TYPES, resolveStep } from './steps.js';
 import { sfx } from '../engine/sfx.js';
 
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -9,7 +9,7 @@ const TYPE_ICON = { quest: '📖', puzzle: '🧩', sim: '🔬', mission: '🕵�
 
 export function runLevel(root, world, level, { onExit, onDone }) {
   const boss = level.type === 'boss';
-  const steps = boss ? shuffle(level.steps) : level.steps;
+  const steps = (boss ? shuffle(level.steps) : level.steps).map((s) => resolveStep(s));
   const maxHearts = level.hearts || 3;
   const qs = new URLSearchParams(location.search);
   let idx = qs.has('preview') ? Math.min(+qs.get('step') || 0, steps.length - 1) : 0, hearts = maxHearts, mistakes = 0, xpGained = 0, timer = null, finished = false;

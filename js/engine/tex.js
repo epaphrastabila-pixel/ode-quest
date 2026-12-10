@@ -7,6 +7,13 @@ const SYM = {
   cdot: '·', times: '×', neq: '≠', ne: '≠', le: '≤', leq: '≤', ge: '≥', geq: '≥', to: '→',
   rightarrow: '→', Rightarrow: '⇒', approx: '≈', int: '∫', pm: '±', quad: ' ',
   qquad: '  ', ',': ' ', ';': ' ', ' ': ' ', '!': '', ldots: '…', dots: '…', cdots: '⋯', vdots: '⋮', mid: '|', Leftrightarrow: '⇔', implies: '⇒', sim: '~',
+  // logic, sets, relations (discrete maths)
+  land: '∧', wedge: '∧', lor: '∨', vee: '∨', lnot: '¬', neg: '¬', oplus: '⊕', leftrightarrow: '↔', Leftarrow: '⇐', iff: '⟺', vdash: '⊢', models: '⊨',
+  forall: '∀', exists: '∃', nexists: '∄', therefore: '∴', because: '∵', top: '⊤', bot: '⊥',
+  cap: '∩', cup: '∪', bigcap: '⋂', bigcup: '⋃', subseteq: '⊆', subset: '⊂', supseteq: '⊇', supset: '⊃', subsetneq: '⊊', notin: '∉', ni: '∋',
+  varnothing: '∅', emptyset: '∅', setminus: '∖', equiv: '≡', nmid: '∤', parallel: '∥', preceq: '≼', preccurlyeq: '≼', prec: '≺', succeq: '≽',
+  lfloor: '⌊', rfloor: '⌋', lceil: '⌈', rceil: '⌉', langle: '⟨', rangle: '⟩', mapsto: '↦', leftarrow: '←', ast: '∗', star: '⋆', cong: '≅', propto: '∝', ll: '≪', gg: '≫',
+  sum: '<span class="bigop">∑</span>', prod: '<span class="bigop">∏</span>', Sigma: 'Σ', Theta: 'Θ', Lambda: 'Λ', Pi: 'Π', Gamma: 'Γ', Phi: 'Φ', Psi: 'Ψ', nabla: '∇', zeta: 'ζ', chi: 'χ', iota: 'ι', upsilon: 'υ', vartheta: 'ϑ', varrho: 'ϱ',
   checkmark: '✓', varepsilon: 'ε', epsilon: 'ε', hbar: 'ħ', psi: 'ψ', xi: 'ξ', eta: 'η', nu: 'ν', kappa: 'κ', Omega: 'Ω', square: '□', triangle: '△', prime: '′', in: '∈', circ: '°', degree: '°',
 };
 const FN = new Set(['det', 'lim', 'sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'ln', 'log', 'exp', 'arctan', 'arcsin', 'sinh', 'cosh', 'tanh']);
@@ -53,6 +60,12 @@ export function tex(src) {
     if (name === 'vec') return `<span class="acc">${arg()}\u20d7</span>`;
     if (name === 'dot') return `<span class="acc">${arg()}\u0307</span>`;
     if (name === 'ddot') return `<span class="acc">${arg()}\u0308</span>`;
+    if (name === 'mathbb') { const a = rawArg().trim(); return { N: 'ℕ', Z: 'ℤ', Q: 'ℚ', R: 'ℝ', C: 'ℂ', P: 'ℙ' }[a] || `<b>${esc(a)}</b>`; }
+    if (name === 'overline' || name === 'bar') return `<span class="ovl">${arg()}</span>`;
+    if (name === 'pmod') return ` <span class="tx">(mod ${arg()})</span>`;
+    if (name === 'bmod' || name === 'mod') return ' <span class="tx">mod</span> ';
+    if (name === 'binom') { const a = arg(), b = arg(); return `<span class="delim">(</span><span class="frac binom"><span class="num">${a}</span><span class="den">${b}</span></span><span class="delim">)</span>`; }
+    if (name === 'circ') return /\^\{?\s*\\circ$/.test(src.slice(0, i)) ? '°' : '∘'; // 100^\circ → degrees, g \circ f → composition
     if (name === 'boxed') return `<span class="boxed">${arg()}</span>`;
     if (name === 'sqrt') return `<span class="sqrt"><span class="rad">${arg()}</span></span>`;
     if (name === 'text' || name === 'mathrm' || name === 'textrm') return `<span class="tx">${esc(rawArg())}</span>`;

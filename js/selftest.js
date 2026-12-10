@@ -1,0 +1,212 @@
+// Automated playthrough (open index.html?selftest). Plays every level in the real browser DOM:
+// answers one step wrong first (to exercise retry / hearts), then every step correctly, and checks
+// that correct answers are accepted, wrong ones rejected, and that each level finishes with stars.
+// Progress in localStorage is backed up and restored, so a real player's save is never touched.
+import { course } from './content/index.js';
+import { runLevel } from './modes/runner.js';
+import { runFlashcards } from './modes/flashcards.js';
+import { setMuted, isMuted } from './engine/sfx.js';
+import { store } from './engine/store.js';
+import { runArena, runBoard } from './modes/duel.js';
+import { createClient } from './net/supa.js';
+
+const KEY = 'odequest.v1';
+const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
+const errors = [];
+window.addEventListener('error', (e) => errors.push(`JS error: ${e.message}`));
+window.addEventListener('unhandledrejection', (e) => errors.push(`Promise error: ${e.reason}`));
+
+function answer(root, step, correct) {
+  const q = (s) => root.querySelector(s);
+  const fire = (el) => el.dispatchEvent(new Event('input'));
+  switch (step.type) {
+    case 'mcq': root.querySelector(`.opt[data-i="${correct ? step.answer : (step.answer + 1) % step.options.length}"]`).click(); break;
+    case 'input': { const i = q('.minput input'); i.value = correct ? (step.expr ?? (step.set ? [...step.set].reverse().join(', ') : String(step.nums ? step.nums[0] : step.num))) : '12345'; fire(i); break; }
+    case 'mn': { const [M, N] = root.querySelectorAll('.minput input'); M.value = correct ? step.f : '1'; N.value = '-1'; fire(M); fire(N); break; }
+    case 'sort': root.querySelectorAll('.sitem').forEach((row, i) => row.querySelectorAll('button')[correct ? step.items[i][1] : (step.items[i][1] + 1) % step.buckets.length].click()); break;
+    case 'fit': {
+      const [min, max, inc] = step.C, rg = q('input[type=range]');
+      let v = max;
+      if (correct) for (let k = 0; min + k * inc <= max + 1e-9; k++) { const c = min + k * inc; if (Math.abs(step.family(step.target[0], c) - step.target[1]) <= step.tol) { v = c; break; } }
+      else v = Math.abs(step.family(step.target[0], max) - step.target[1]) > step.tol ? max : min;
+      rg.value = v; fire(rg); break;
+    }
+    case 'lab':
+    case 'sim': {
+      const key = Object.keys(step.controls)[0], [min, max, inc] = step.controls[key], rg = q('input[type=range]');
+      let v = max;
+      if (correct) for (let k = 0; min + k * inc <= max + 1e-9; k++) { const x = min + k * inc; if (step.check({ ...step.params, [key]: x })) { v = x; break; } }
+      else v = step.check({ ...step.params, [key]: max }) ? min : max;
+      rg.value = v; fire(rg); break;
+    }
+  }
+}
+
+async function playLevel(host, world, level) {
+  const root = document.createElement('div'); host.appendChild(root);
+  const log = [];
+  let finished = false, wentWrong = false, guard = 0, won = null;
+  runLevel(root, world, level, { onExit: () => log.push('exited unexpectedly'), onDone: (w) => { finished = true; won = w; } });
+  while (!finished && guard++ < 400) {
+    await tick(2);
+    const step = root.__step;
+    const res = root.querySelector('.result');
+    if (res) {
+      const stars = res.querySelectorAll('.stars .on').length;
+      root.querySelector('.cont').click(); await tick();
+      root.remove();
+      return { log, stars, won };
+    }
+    const check = root.querySelector('.fbbtns .check');
+    if (check) {
+      const correct = wentWrong || step.type === 'learn';
+      if (!correct) wentWrong = true;
+      answer(root, step, correct);
+      await tick(5);
+      if (check.disabled) { log.push(`${step.type}: Check stayed disabled after answering`); return { log, stars: 0 }; }
+      check.click(); await tick(2);
+      const fb = root.querySelector('.fb');
+      if (correct && !fb.classList.contains('good')) log.push(`${step.type} "${strip(step.q)}": correct answer was REJECTED (${strip(fb.textContent)})`);
+      if (!correct && !(fb.classList.contains('bad') || fb.classList.contains('warn'))) log.push(`${step.type} "${strip(step.q)}": wrong answer was ACCEPTED`);
+      continue;
+    }
+    const btn = root.querySelector('.fbbtns .btn.primary');
+    if (!btn) { log.push('no button to press (stuck)'); return { log, stars: 0 }; }
+    btn.click();
+  }
+  if (!finished) log.push('level did not finish');
+  return { log, stars: 0, won };
+}
+const strip = (s = '') => String(s).replace(/<[^>]+>|\$/g, '').slice(0, 60);
+
+async function playFlashcards(host, worlds) {
+  const root = document.createElement('div'); host.appendChild(root);
+  let exited = false, n = 0;
+  runFlashcards(root, worlds, { onExit: () => { exited = true; } });
+  let g = 0;
+  for (; g < 300 && !exited; g++) {
+    await tick(2);
+    const flip = root.querySelector('.btn.flip'), grade = root.querySelector('.grade.good'), back = root.querySelector('.btn.back');
+    if (flip) flip.click(); else if (grade) { grade.click(); n++; } else if (back) back.click();
+    else { errors.push(`flashcards stuck after ${n}: ${root.textContent.slice(0, 120)}`); break; }
+  }
+  if (!exited) errors.push(`flashcards loop ended without exit (iterations ${g}, reviewed ${n})`);
+  root.remove();
+  return n;
+}
+
+// ---------- Duel Arena: online duel vs a bot classmate (needs ?mock=URL of tools/mocksupa.py) + Ghost practice ----------
+async function until(fn, ms = 20000, what = 'condition') {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { const v = fn(); if (v) return v; await tick(50); }
+  throw new Error(`timed out waiting for ${what}`);
+}
+async function answerDuel(root, log) {
+  const d = await until(() => root.__duel, 20000, 'the duel to start');
+  for (let i = 0; i < d.qs.length; i++) {
+    await until(() => root.querySelector('.fbbtns .check') && d.idx === i, 10000, `question ${i + 1}`);
+    const step = root.__step;
+    answer(root, step, true); await tick(5);
+    root.querySelector('.fbbtns .check').click(); await tick(5);
+    if (!root.querySelector('.fb').classList.contains('good')) log.push(`duel Q${i + 1} (${step.type}) correct answer rejected: ${strip(root.querySelector('.fb').textContent)}`);
+    root.querySelector('.fbbtns .btn.primary').click(); await tick(5);
+  }
+  return d;
+}
+async function playDuels(host, mockUrl) {
+  const log = [], keys = ['odequest.online', 'odequest.profile', 'odequest.auth'], saved = keys.map((k) => localStorage.getItem(k));
+  const chrome = { header: () => '<header class="top"><button class="icon-btn mute"></button></header>', bindTop: () => {}, go: () => {}, worlds: course.worlds };
+  try {
+    // 1) Ghost practice (offline)
+    keys.forEach((k) => localStorage.removeItem(k));
+    let root = document.createElement('div'); host.appendChild(root);
+    window.__ghostSpeed = 400;
+    runArena(root, chrome);
+    if (!root.textContent.includes('not set up')) log.push('arena: missing the "not set up" notice');
+    root.querySelector('.gsel').value = 'w8'; root.querySelector('.ghostgo').click();
+    let d = await answerDuel(root, log);
+    await until(() => d.result, 20000, 'ghost duel result');
+    if (!d.result.won) log.push(`ghost duel: perfect answers should win (${d.result.mine.score} vs ${d.result.theirs.score})`);
+    root.remove();
+    if (!mockUrl) return { log, online: false };
+
+    // 2) Online setup through the form, then a real duel against a bot classmate
+    root = document.createElement('div'); host.appendChild(root);
+    runArena(root, chrome);
+    root.querySelector('.surl').value = mockUrl; root.querySelector('.skey').value = 'selftest-anon';
+    root.querySelector('.ssave').click();
+    await until(() => root.querySelector('.smsg')?.textContent.includes('Connected') || root.querySelector('.smsg.bad'), 10000, `online setup (status: "${root.querySelector('.smsg')?.textContent}")`).catch((e) => { throw new Error(`${e.message} / now: "${root.querySelector('.smsg')?.textContent}" / html: ${root.innerHTML.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 400)}`); });
+    if (root.querySelector('.smsg.bad')) throw new Error(`setup failed: ${root.querySelector('.smsg').textContent}`);
+    await until(() => root.querySelector('.pname'), 5000, 'the player card');
+    root.querySelector('.pname').value = 'Self <b>Test</b>'; root.querySelector('.pcls').value = 'st-class';
+    root.querySelector('.psave').click();
+    await until(() => root.querySelector('.pmsg.good') || root.querySelector('.pmsg.bad'), 10000, 'saving the player card');
+    if (root.querySelector('.pmsg.bad')) throw new Error(`save failed: ${root.querySelector('.pmsg').textContent}`);
+    root.querySelector('.wsel').value = 'w9'; root.querySelector('.create').click();
+    const code = (await until(() => root.querySelector('.bigcode'), 10000, 'a duel code')).textContent.trim();
+    const bot = createClient({ url: mockUrl, key: 'selftest-anon', storage: { _m: new Map(), getItem(k) { return this._m.get(k) ?? null; }, setItem(k, v) { this._m.set(k, v); }, removeItem(k) { this._m.delete(k); } } });
+    await bot.rpc('save_player', { p_name: 'Bot Classmate', p_class: 'ST-CLASS', p_xp: 1, p_stars: 0 });
+    const joined = await bot.rpc('join_duel', { p_code: code });
+    d = await answerDuel(root, log);
+    if (d.qs.map((q) => q.q).join() !== (await import('./net/online.js')).duelQuestions(joined.world, joined.seed, joined.rounds).map((q) => q.q).join()) log.push('duel: players got different questions');
+    await bot.rpc('submit_duel', { p_code: code, p_score: 300, p_answered: joined.rounds, p_ms: 90000 });
+    await until(() => d.result, 20000, 'online duel result');
+    if (!d.result.won) log.push(`online duel: expected a win (${d.result.mine.score} vs ${d.result.theirs.score})`);
+    if (root.innerHTML.includes('<b>Test</b>')) log.push('player name was not HTML-escaped');
+    root.remove();
+
+    // 3) Leaderboard shows both players, class-filtered
+    root = document.createElement('div'); host.appendChild(root);
+    runBoard(root, chrome);
+    await until(() => root.querySelector('table.lb') || root.querySelector('.board .msg'), 10000, 'the leaderboard');
+    const txt = root.querySelector('.board').textContent;
+    if (!txt.includes('Bot Classmate') || !txt.includes('(you)')) log.push(`leaderboard incomplete: ${txt.slice(0, 120)}`);
+    root.remove();
+    return { log, online: true };
+  } catch (e) {
+    log.push(`duel exception: ${e.message}`);
+    return { log, online: !!mockUrl };
+  } finally {
+    window.__ghostSpeed = 1;
+    keys.forEach((k, i) => (saved[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, saved[i])));
+  }
+}
+
+export async function selftest() {
+  const app = document.getElementById('app');
+  const saved = localStorage.getItem(KEY), wasMuted = isMuted();
+  localStorage.removeItem(KEY); store.reload(); setMuted(true); // start from a truly empty save
+  app.innerHTML = '<h2 style="padding:20px">Running self-test…</h2><div id="st-host" style="position:absolute;left:-9999px;width:430px"></div>';
+  const host = document.getElementById('st-host');
+  const rows = [];
+  const only = new URLSearchParams(location.search).get('only');
+  for (const w of course.worlds.filter((x) => !x.comingSoon && only !== 'duels')) {
+    for (const l of w.levels) {
+      let r;
+      try { r = await playLevel(host, w, l); } catch (e) { r = { log: [`exception: ${e.message}`], stars: 0 }; }
+      rows.push({ id: l.id, title: l.title, steps: l.steps.length, ...r });
+    }
+  }
+  let cards = 0;
+  if (only !== 'duels') try { cards = await playFlashcards(host, course.worlds); } catch (e) { errors.push(`flashcards: ${e.message}`); }
+  const mock = new URLSearchParams(location.search).get('mock');
+  const duels = await playDuels(host, mock);
+  rows.push({ id: mock ? 'duels+net' : 'duel-ghost', title: 'Duel Arena', steps: 0, stars: duels.log.length ? 0 : 3, log: duels.log });
+  // restore the real player's save
+  if (saved === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, saved);
+  store.reload();
+  setMuted(wasMuted);
+
+  const bad = rows.filter((r) => r.log.length || !r.stars);
+  const totalCards = course.worlds.reduce((n, w) => n + w.flashcards.length, 0);
+  if (only !== 'duels' && cards !== totalCards) errors.push(`flashcards: reviewed ${cards} of ${totalCards}`);
+  const pass = !bad.length && !errors.length;
+  // report to the dev server if present (tools/devserver.py); ignored otherwise
+  fetch('/__report', { method: 'POST', body: JSON.stringify({ pass, cards, errors, rows: rows.map(({ id, stars, log, steps }) => ({ id, stars, steps, log })) }, null, 1) }).catch(() => {});
+  document.title = pass ? 'SELFTEST PASS' : 'SELFTEST FAIL';
+  app.innerHTML = `<div style="padding:16px;font:14px system-ui">
+    <h2 style="color:${pass ? '#34d399' : '#f87171'}">${pass ? '✅ SELFTEST PASS' : '❌ SELFTEST FAIL'}</h2>
+    <p>${rows.length} levels played · ${rows.reduce((s, r) => s + r.steps, 0)} steps · ${cards} flashcards reviewed · ${errors.length} JS errors</p>
+    <table style="width:100%;border-collapse:collapse">${rows.map((r) => `<tr style="border-bottom:1px solid #2a3560"><td>${r.log.length || !r.stars ? '❌' : '✅'}</td><td>${r.id}</td><td>${r.title}</td><td>${'★'.repeat(r.stars)}</td></tr>${r.log.map((m) => `<tr><td></td><td colspan="3" style="color:#fbbf24">${m}</td></tr>`).join('')}`).join('')}</table>
+    ${errors.map((e) => `<p style="color:#f87171">${e}</p>`).join('')}</div>`;
+}

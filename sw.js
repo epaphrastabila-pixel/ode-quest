@@ -1,5 +1,5 @@
 // Offline support: network-first (always get the newest version when online), cache fallback when offline.
-const CACHE = 'odequest-v9';
+const CACHE = 'odequest-v10';
 const FILES = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'assets/icon.svg',
   'js/app.js', 'js/content/index.js', 'js/content/world1.js', 'js/content/world2.js', 'js/content/world3.js', 'js/content/world4.js', 'js/content/world5.js', 'js/content/world6.js', 'js/content/world7.js', 'js/content/world8.js', 'js/content/world9.js', 'js/content/world10.js', 'js/content/world11.js', 'js/selftest.js',
   'js/engine/tex.js', 'js/engine/expr.js', 'js/engine/plot.js', 'js/engine/store.js', 'js/engine/sfx.js',

@@ -9,6 +9,7 @@ import { setMuted, isMuted } from './engine/sfx.js';
 import { store } from './engine/store.js';
 import { runArena, runBoard } from './modes/duel.js';
 import { createClient } from './net/supa.js';
+import { SUPABASE } from './net/config.js';
 
 const KEY = 'odequest.v1';
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
@@ -102,7 +103,7 @@ async function until(fn, ms = 20000, what = 'condition') {
   throw new Error(`timed out waiting for ${what}`);
 }
 async function answerDuel(root, log) {
-  const d = await until(() => root.__duel, 20000, 'the duel to start');
+  const d = await until(() => root.__duel, 20000, 'the duel to start').catch((e) => { throw new Error(`${e.message} / screen: ${root.textContent.replace(/\s+/g, ' ').slice(0, 300)}`); });
   for (let i = 0; i < d.qs.length; i++) {
     await until(() => root.querySelector('.fbbtns .check') && d.idx === i, 10000, `question ${i + 1}`);
     const step = root.__step;
@@ -122,7 +123,7 @@ async function playDuels(host, mockUrl) {
     let root = document.createElement('div'); host.appendChild(root);
     window.__ghostSpeed = 400;
     runArena(root, chrome);
-    if (!root.textContent.includes('not set up')) log.push('arena: missing the "not set up" notice');
+    if (!SUPABASE.url && !root.textContent.includes('not set up')) log.push('arena: missing the "not set up" notice');
     root.querySelector('.gsel').value = 'w8'; root.querySelector('.ghostgo').click();
     let d = await answerDuel(root, log);
     await until(() => d.result, 20000, 'ghost duel result');
@@ -137,7 +138,7 @@ async function playDuels(host, mockUrl) {
     root.querySelector('.ssave').click();
     await until(() => root.querySelector('.smsg')?.textContent.includes('Connected') || root.querySelector('.smsg.bad'), 10000, `online setup (status: "${root.querySelector('.smsg')?.textContent}")`).catch((e) => { throw new Error(`${e.message} / now: "${root.querySelector('.smsg')?.textContent}" / html: ${root.innerHTML.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").slice(0, 400)}`); });
     if (root.querySelector('.smsg.bad')) throw new Error(`setup failed: ${root.querySelector('.smsg').textContent}`);
-    await until(() => root.querySelector('.pname'), 5000, 'the player card');
+    await until(() => root.querySelector('.pname') && root.querySelector('.setup summary')?.textContent.includes(new URL(mockUrl).host), 5000, 'the player card (connected to the mock)');
     root.querySelector('.pname').value = 'Self <b>Test</b>'; root.querySelector('.pcls').value = 'st-class';
     root.querySelector('.psave').click();
     await until(() => root.querySelector('.pmsg.good') || root.querySelector('.pmsg.bad'), 10000, 'saving the player card');

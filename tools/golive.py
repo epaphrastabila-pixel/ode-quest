@@ -63,7 +63,10 @@ def main():
         ref = proj.get('ref') or proj['id']
         step(f'Reusing existing project "{NAME}" ({ref})')
     else:
-        orgs = must(mgmt('GET', '/organizations'), 'Listing organizations')
+        st, orgs = mgmt('GET', '/organizations')
+        if st == 403:
+            sys.exit(f'This token may not create projects. In the Supabase dashboard click "New project", name it exactly "{NAME}" (free plan), then run this again: it will set that project up.')
+        orgs = must((st, orgs), 'Listing organizations')
         if not orgs:
             sys.exit('Your Supabase account has no organization yet. Open https://supabase.com/dashboard once, create one (free), then run again.')
         org = orgs[0]

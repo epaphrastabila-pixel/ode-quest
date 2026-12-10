@@ -1,5 +1,12 @@
 # Online play setup (Supabase, free tier): about 5 minutes
 
+## Fastest way: one command
+1. Sign up free at https://supabase.com ("Continue with GitHub").
+2. Make a personal access token at https://supabase.com/dashboard/account/tokens.
+3. Run `python3 tools/golive.py` and paste the token when asked.
+
+The script creates the project, installs `schema.sql`, turns on anonymous sign-ins, writes `js/net/config.js`, plays a real test duel and pushes the update to the live site. The steps below do the same thing by hand.
+
 The Duel Arena (1v1 vs classmates) and the class leaderboard need a free Supabase project.
 Everything else in ODE Quest works offline without it. One person (e.g. the class rep) sets this up once.
 

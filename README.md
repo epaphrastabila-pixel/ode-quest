@@ -1,5 +1,7 @@
 # ODE Quest (MATH 251: Differential Equations)
 
+**▶ Play now:** https://epaphrastabila-pixel.github.io/ode-quest/ (works on any phone or PC browser; *Add to Home screen* installs it and it then works offline)
+
 A learning game for KNUST MATH 251. It follows the course slides topic by topic, using lessons, step puzzles, simulations, real-world missions, boss battles and spaced-repetition flashcards.
 
 ## Play

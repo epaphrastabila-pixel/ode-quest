@@ -17,9 +17,9 @@ import { portrait, dialogue, GUIDE_BY_COURSE, character } from './ui/characters.
 import { resolveMap } from './content/maps.js';
 import { courseThumb, slopeField } from './ui/thumbs.js';
 import { mountBoard } from './ui/leader.js';
-import { studyChart, radar, badgeShelf, nextAchievement, miniMap, dailyGoal, streakCard, STREAK_MILESTONES, bindTips, countUp, safe } from './ui/dashviz.js';
+import { studyChart, radar, badgeShelf, nextAchievement, miniMap, dailyGoal, streakCard, STREAK_MILESTONES, bindTips, countUp, safe, medal } from './ui/dashviz.js';
 import { companion, greeting } from './ui/companion.js';
-import { levelPath, levelPanel, levelRing, levelStates } from './ui/levelpath.js';
+import { levelPath, levelPanel, levelRing, levelStates, questCard, rewardRow, rewardPanel } from './ui/levelpath.js';
 import { maybeWelcome, tourStage, setTour, coach } from './ui/firstrun.js';
 installIcons();
 if (typeof document !== 'undefined') installClickSounds();
@@ -385,15 +385,21 @@ function worldScreen(w) {
   const pick = Math.max(0, states.findIndex((x) => x === 'progress') >= 0 ? states.indexOf('progress') : states.indexOf('next') >= 0 ? states.indexOf('next') : 0);
   const hrefFor = (i) => (states[i] === 'locked' ? null : `#/play/${w.levels[i].id}${states[i] === 'progress' ? '/resume' : ''}`);
   const panel = (i) => levelPanel(w, w.levels[i], i, states[i], recs[i], { href: hrefFor(i), prev: w.levels[i - 1], last: st0.last });
-  const reward = `${nw ? `${doneN === w.levels.length ? 'Unlocked' : 'Unlocks'} World ${nw.num}: ${esc(nw.name)}` : 'Completes the course map'}`;
+  // the world reward, from the same progress data: next world (unlock rule), the Explorer badge (achievement system)
+  const mp = resolveMap(course), nwIsland = nw && mp.islands.find((x) => x.worlds.includes(nw.id)), nwOpen = !!nw && worldUnlocked(nw);
+  const allB = badges(st0, courses.flatMap((c) => c.worlds)); store.noteBadges(allB.filter((b) => b.got).map((b) => b.title));
+  const explorer = allB.find((b) => b.title === 'Explorer'), exAt = store.badgeAt('Explorer');
+  const rw = { doneN, total: w.levels.length, remaining: w.levels.filter((l) => !store.level(l.id)?.done), explorer, at: exAt, nw, nwOpen, island: nwIsland, env: mp.env, stars, max };
+  const qi = next ? w.levels.indexOf(next) : -1;
   root.innerHTML = `
     ${topbar('#/map', `${course.code} · World ${w.num}`)}
     <section class="wban" style="--wc:${w.color}">${landscape(course.id, 'wb-art')}
       <div class="wb-in"><div class="wb-l"><span class="wb-tag">${island ? `${esc(island.name)} · ` : ''}World ${w.num}</span><h2>${w.icon} ${esc(w.name)}</h2><p>${rich(w.blurb)}</p>
         <div class="wb-stats"><span>${icon('book')} ${esc(w.source)}</span></div>
-        <div class="dbtns">${next ? `<a class="btn primary" href="${hrefFor(w.levels.indexOf(next))}">${icon('play')} ${states[w.levels.indexOf(next)] === 'progress' ? 'Continue' : doneN ? 'Continue' : 'Start'}: ${esc(next.title)}</a>` : ''}${w.drills?.length ? `<a class="btn glass" href="#/drill/${w.id}">${icon('target')} Practice drill</a>` : ''}<a class="btn glass" href="#/map">${icon('map')} Map</a></div></div>
+        <div class="dbtns">${w.drills?.length ? `<a class="btn glass" href="#/drill/${w.id}">${icon('target')} Practice drill</a>` : ''}<a class="btn glass" href="#/map">${icon('map')} Map</a></div></div>
       <aside class="guide" style="--cb:${g.color}">${portrait(guide)}<div><b>${guide}</b><small>${esc(g.role)}</small>${lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div></aside></div>
     </section>
+    ${safe(() => questCard(w, next, qi, qi >= 0 ? states[qi] : null, { art: courseThumb(course.id), href: qi >= 0 ? hrefFor(qi) : '', last: st0.last, earned: { stars, max, unlocked: nwOpen ? nw : null } }), 'The quest card')}
     <section class="wsum" style="--wc:${w.color}">
       <div class="wpring">${levelRing(doneN, w.levels.length, { from: Math.min(seen?.done ?? doneN, doneN), celebrate })}</div>
       <div class="wpstars"><div class="wpsh">${icon('star')}<div><b><span data-count="${stars}" data-from="${Math.min(seen?.stars ?? stars, stars)}">${stars}</span>/${max}</b><small>Stars earned</small></div></div>
@@ -404,17 +410,22 @@ function worldScreen(w) {
         <li><span class="lg2 done">${icon('check')}</span>Completed</li><li><span class="lg2 locked">${icon('lock')}</span>Locked</li></ul>
     </section>
     <div class="wlay">
-      <div class="wpathcol">${levelPath(w, w.levels, recs, states, { fresh, last: st0.last, rewardText: reward })}</div>
+      <div class="wpathcol">${levelPath(w, w.levels, recs, states, { fresh, last: st0.last })}
+        ${safe(() => rewardRow(w, { ...rw, medalHTML: medal(explorer), opening: celebrate }), 'The world reward')}</div>
       <aside class="lpanel" aria-live="polite" aria-label="Level details"><button class="icon-btn lpclose" aria-label="Close level details">${icon('close')}</button><div class="lpbody">${panel(pick)}</div></aside>
     </div>`;
   bindTop(); countUp(root);
   const lp = root.querySelector('.lpanel'), body = lp.querySelector('.lpbody'), nodes = [...root.querySelectorAll('.lvn[data-i]')];
   const select = (i, openSheet) => {
-    nodes.forEach((b) => b.classList.toggle('sel', +b.dataset.i === i));
+    nodes.forEach((b) => b.classList.toggle('sel', +b.dataset.i === i)); root.querySelectorAll('[data-r]').forEach((x) => x.classList.remove('sel'));
     body.innerHTML = panel(i);
     if (openSheet) { lp.classList.add('open'); if (matchMedia('(max-width: 900px)').matches) lp.querySelector('.lpclose').focus(); }
   };
   select(pick, false);
+  root.querySelectorAll('[data-r]').forEach((b) => {
+    b.onclick = () => { sfx('click'); nodes.forEach((x) => x.classList.remove('sel')); root.querySelectorAll('[data-r]').forEach((x) => x.classList.toggle('sel', x === b)); body.innerHTML = rewardPanel(b.dataset.r, w, rw); lp.classList.add('open'); if (matchMedia('(max-width: 900px)').matches) lp.querySelector('.lpclose').focus(); };
+  });
+  if (celebrate) setTimeout(() => sfx('unlock'), 700); // the chest opens: only audible if the student has interacted
   nodes.forEach((b, k) => {
     b.onclick = () => { sfx('click'); select(+b.dataset.i, true); };
     b.onkeydown = (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); nodes[Math.max(0, Math.min(nodes.length - 1, k + d))].focus(); } };

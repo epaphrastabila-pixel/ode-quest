@@ -264,10 +264,10 @@ export async function selftest({ route } = {}) {
   // every main screen renders (in the real #app) with its key parts
   if (route && !only) {
     const app = document.getElementById('app'), keep = [...app.childNodes];
-    const screens = [['#/', '.dhero2'], ['#/courses', '.ccard'], ['#/map', '.adest'], ['#/lab', '.cpg'], ['#/cards', '.runner, .result'], ['#/arena', '.stop'], [`#/w/${courses[0].worlds[0].id}`, '.node'], ['#/course/coe281', '.dhero2']];
+    const screens = [['#/', '.dhero2'], ['#/courses', '.ccard'], ['#/map', '.adest'], ['#/lab', '.cpg'], ['#/cards', '.runner, .result'], ['#/arena', '.stop'], [`#/w/${courses[0].worlds[0].id}`, '.node'], ['#/course/coe281', '.dhero2'], [`#/play/${courses[0].worlds[0].levels[0].id}`, '.wsgrid .wssteps li.cur'], [`#/cards/${courses[0].worlds[0].id}`, '.flashcard']];
     for (const [h, sel] of screens) {
       const log = [];
-      try { history.replaceState(null, '', h); route(); await tick(40); if (!app.querySelector(sel)) log.push(`missing ${sel}`); if (!app.querySelector('.sside') && !h.startsWith('#/cards')) log.push('no sidebar'); }
+      try { history.replaceState(null, '', h); route(); await tick(40); if (!app.querySelector(sel)) log.push(`missing ${sel}`); if (!app.querySelector('.sside') && !h.startsWith('#/cards') && !h.startsWith('#/play')) log.push('no sidebar'); }
       catch (e) { log.push(`exception: ${e.message}`); }
       rows.push({ id: `screen${h.replace(/[#/]/g, '-')}`, title: 'Screen', steps: 0, stars: log.length ? 0 : 3, log });
     }

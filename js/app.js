@@ -68,7 +68,7 @@ function route() {
   if (page === 'board') return runBoard(root, chrome);
   if (page === 'lab') return labScreen();
   if (page === 'map') { if (arg) setCourse(arg); return runMap(root, { course, allWorlds: courses.flatMap((c) => c.worlds), worldUnlocked, worldDone, worldStars, header: (b) => topbar(b, 'Adventure map'), bindTop, go }); }
-  if (page === 'cards') return runFlashcards(root, unlockedWorlds(), { onExit: () => go('#/') });
+  if (page === 'cards') { const one = arg && courses.flatMap((c) => c.worlds).find((w) => w.id === arg && worldUnlocked(w)); return runFlashcards(root, one ? [one] : unlockedWorlds(), { onExit: () => go(one ? `#/w/${one.id}` : '#/'), cram: !!one }); }
   home();
 }
 

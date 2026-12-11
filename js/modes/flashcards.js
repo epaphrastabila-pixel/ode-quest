@@ -3,9 +3,10 @@ import { rich } from '../engine/tex.js';
 import { store } from '../engine/store.js';
 import { sfx } from '../engine/sfx.js';
 
-export function runFlashcards(root, worlds, { onExit }) {
+export function runFlashcards(root, worlds, { onExit, cram = false }) {
   const all = worlds.flatMap((w) => w.flashcards.map((c) => ({ ...c, world: w })));
   let queue = all.filter((c) => store.isDue(c.id));
+  if (cram && !queue.length) queue = [...all].sort(() => Math.random() - 0.5);
   let done = 0;
 
   function render() {

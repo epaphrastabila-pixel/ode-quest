@@ -613,3 +613,36 @@ table.tt th.goal { color: var(--accent); } table.tt .g { color: var(--muted); }
 .static .qn.current .portal { animation: none; }
 .aguide { display: flex; gap: 10px; align-items: flex-start; background: #f5f3ff; border-radius: 14px; padding: 10px; margin: 10px 0; }
 .aguide .cport { width: 64px; height: 54px; flex: none; } .aguide b { display: block; } .aguide small { color: var(--violet); font-size: 12px; } .aguide p { margin: 4px 0 0; font-size: 13px; }
+
+/* ---------- lesson workspace (three columns) ---------- */
+#app:has(> .runner.ws) { max-width: 1440px; }
+.runner.ws .rhead { gap: 14px; }
+.rtitle { display: grid; min-width: 0; max-width: 34%; } .rtitle small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .rtitle b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wstog { display: none; }
+.wsgrid { display: grid; grid-template-columns: 250px minmax(0, 1fr) 300px; gap: 20px; align-items: start; flex: 1; }
+.wsc { min-width: 0; display: flex; flex-direction: column; } .wsc .stage { max-width: 74ch; width: 100%; margin: 0 auto; } .wsc .fb { margin-left: 0; margin-right: 0; border-radius: 16px 16px 0 0; }
+.wsl, .wsr { position: sticky; top: 72px; max-height: calc(100vh - 90px); overflow-y: auto; display: grid; gap: 14px; align-content: start; }
+.wsl section, .wsr section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px; box-shadow: var(--shadow); }
+.wsl h4, .wsr h4 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); display: flex; align-items: center; gap: 6px; } .wsl h4 .ic, .wsr h4 .ic { width: 16px; height: 16px; color: var(--violet); }
+.wsgoals { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.wssteps { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; counter-reset: s; font-size: 14px; }
+.wssteps li { counter-increment: s; display: flex; gap: 8px; align-items: baseline; padding: 4px 6px; border-radius: 8px; color: var(--muted); }
+.wssteps li::before { content: counter(s); font-size: 11px; font-weight: 700; width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; background: #eeedf6; flex: none; }
+.wssteps li.done { color: var(--text); } .wssteps li.done::before { content: '✓'; background: #d1fae5; color: #047857; }
+.wssteps li.cur { background: #f0eeff; color: var(--text); font-weight: 600; } .wssteps li.cur::before { background: var(--violet); color: #fff; }
+.wssteps .linkish { text-align: left; color: inherit; }
+.btn.sm { padding: 8px 12px; font-size: 14px; }
+.wsoff { margin-left: auto; font-size: 10px; background: #eeedf6; color: var(--muted); padding: 2px 8px; border-radius: 99px; text-transform: none; letter-spacing: 0; }
+.wshint { background: #fdf6e3; border: 1px solid #f1d79a; border-radius: 12px; padding: 10px; font-size: 14px; margin-bottom: 8px; }
+.wsexp { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; padding: 10px; font-size: 14px; margin-bottom: 8px; } .wsexp b { display: block; color: #047857; margin-bottom: 4px; }
+.wstip { font-size: 14px; color: var(--muted); margin: 8px 0 0; } .wstip b { color: var(--text); }
+.wsf { border-top: 1px solid var(--line); padding: 6px 0; font-size: 14px; } .wsf summary { cursor: pointer; font-weight: 600; } .wsf div { padding: 6px 0 2px; color: var(--muted); }
+.wsai textarea { width: 100%; min-height: 54px; border-radius: 10px; border: 1px dashed var(--line); background: #f8f7fc; resize: none; font: inherit; padding: 8px; }
+.wsreview { font-size: 13px; color: var(--violet); font-weight: 700; display: flex; gap: 6px; align-items: center; margin-bottom: 10px; } .wsreview .ic { width: 16px; height: 16px; }
+@media (max-width: 1100px) {
+  .wstog { display: inline-grid; } .rtitle { display: none; }
+  .wsgrid { grid-template-columns: minmax(0, 1fr); }
+  .wsl, .wsr { display: none; position: fixed; top: 64px; bottom: 0; width: min(340px, 88vw); max-height: none; z-index: 30; background: var(--bg); padding: 14px; box-shadow: 0 0 40px rgba(15, 22, 48, .25); }
+  .wsl { left: 0; } .wsr { right: 0; }
+  .runner.open-l .wsl, .runner.open-r .wsr { display: grid; }
+}

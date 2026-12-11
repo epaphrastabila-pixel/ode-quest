@@ -1,0 +1,36 @@
+// Dashboard logic: level curve, badges and daily missions computed from saved progress.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { levelInfo, dayKey } from '../js/engine/store.js';
+import { badges, missions, DAILY_GOAL } from '../js/engine/badges.js';
+import { courses } from '../js/content/index.js';
+
+const worlds = courses.flatMap((c) => c.worlds);
+const blank = () => ({ xp: 0, streak: { count: 0, last: null }, levels: {}, mastery: {}, cards: {}, daily: { day: null, xp: 0 } });
+
+test('level curve: 0, 100, 300, 600 XP', () => {
+  assert.deepEqual([0, 99, 100, 299, 300, 600].map((x) => levelInfo(x).level), [1, 1, 2, 2, 3, 4]);
+  const L = levelInfo(150); assert.equal(L.into, 50); assert.equal(L.need, 200); assert.equal(L.frac, 0.25);
+});
+
+test('badges unlock from progress', () => {
+  const st = blank();
+  assert.ok(badges(st, worlds).every((b) => !b.got));
+  const boss = worlds[0].levels.find((l) => l.type === 'boss');
+  Object.assign(st, { xp: 1200, streak: { count: 7 }, levels: { [boss.id]: { done: true, stars: 3 } } });
+  const got = Object.fromEntries(badges(st, worlds).map((b) => [b.title, b.got]));
+  assert.ok(got['First steps'] && got['On fire'] && got['Warming up'] && got['Boss slayer'] && got.Powerhouse);
+  assert.ok(!got.Sharpshooter && !got['Memory master']);
+});
+
+test('missions follow today\'s activity', () => {
+  const now = Date.now(), st = blank();
+  let ms = missions(st, { due: 4, weakest: null, lab: true, now });
+  assert.equal(ms.length, 4); assert.ok(ms.every((m) => !m.done)); assert.equal(ms[3].href, '#/lab');
+  Object.assign(st, { daily: { day: dayKey(now), xp: DAILY_GOAL + 5 }, levels: { x: { done: true, stars: 1, at: now } } });
+  ms = missions(st, { due: 0, weakest: worlds[0], lab: false, now });
+  assert.ok(ms[0].done && ms[1].done && ms[2].done && !ms[3].done);
+  assert.equal(ms[3].href, worlds[0].drills?.length ? `#/drill/${worlds[0].id}` : `#/w/${worlds[0].id}`);
+  st.daily.day = '2000-01-01';
+  assert.ok(!missions(st, { due: 0, now })[2].done, 'yesterday\'s XP does not count');
+});

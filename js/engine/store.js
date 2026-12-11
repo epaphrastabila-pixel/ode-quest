@@ -2,7 +2,7 @@
 
 const KEY = 'odequest.v1';
 const DAY = 86400000;
-const blank = () => ({ xp: 0, streak: { count: 0, last: null }, levels: {}, mastery: {}, cards: {} });
+const blank = () => ({ xp: 0, streak: { count: 0, last: null }, levels: {}, mastery: {}, cards: {}, daily: { day: null, xp: 0 } });
 
 const storage = typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null, setItem: () => {} };
 let state = load();
@@ -13,6 +13,15 @@ function load() {
 function save() { storage.setItem(KEY, JSON.stringify(state)); }
 const dayKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 
+/** Level from XP: level n starts at 50·n·(n−1) XP (0, 100, 300, 600, …). */
+export function levelInfo(xp) {
+  let n = 1; while (50 * (n + 1) * n <= xp) n++;
+  const lo = 50 * n * (n - 1), hi = 50 * (n + 1) * n;
+  return { level: n, into: xp - lo, need: hi - lo, frac: (xp - lo) / (hi - lo) };
+}
+export const todayXP = (st, t = Date.now()) => (st.daily && st.daily.day === dayKey(t) ? st.daily.xp : 0);
+export { dayKey };
+
 export const store = {
   get: () => state,
   reset() { state = blank(); save(); },
@@ -21,6 +30,8 @@ export const store = {
   addXP(n) {
     state.xp += n;
     const today = dayKey(), yesterday = dayKey(Date.now() - DAY);
+    if (!state.daily || state.daily.day !== today) state.daily = { day: today, xp: 0 };
+    state.daily.xp += n;
     if (state.streak.last !== today) {
       state.streak.count = state.streak.last === yesterday ? state.streak.count + 1 : 1;
       state.streak.last = today;

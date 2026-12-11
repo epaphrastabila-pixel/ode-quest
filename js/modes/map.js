@@ -4,7 +4,7 @@
 import { resolveMap } from '../content/maps.js';
 import { store, levelInfo } from '../engine/store.js';
 import { badges } from '../engine/badges.js';
-import { isMuted, setMuted } from '../engine/sfx.js';
+import { isMuted, setMuted, sfx } from '../engine/sfx.js';
 import { icon } from '../ui/icons.js';
 import { mount3D, webglOK } from './map3d.js';
 import { portrait, character, dialogue } from '../ui/characters.js';
@@ -123,7 +123,7 @@ export function runMap(root, ctx) {
 
   // ---- panels
   let lastFocus = null;
-  const open = (html) => { lastFocus = document.activeElement; body.innerHTML = html; panel.hidden = false; tip.hidden = true; panel.querySelector('.aclose').focus(); };
+  const open = (html) => { sfx('whoosh'); lastFocus = document.activeElement; body.innerHTML = html; panel.hidden = false; tip.hidden = true; panel.querySelector('.aclose').focus(); };
   const close = () => { panel.hidden = true; lastFocus?.focus?.(); };
   panel.querySelector('.aclose').onclick = close;
   map.addEventListener('keydown', (e) => { if (e.key === 'Escape') { if (!panel.hidden) close(); else if (api3?.focused()) api3.reset(); } if (e.target === view || e.target === document.body) { const k = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] }[e.key]; if (k) { x += k[0]; y += k[1]; apply(); e.preventDefault(); } } });

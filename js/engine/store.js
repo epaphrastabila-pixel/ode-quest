@@ -16,7 +16,12 @@ function load() {
   } catch { return blank(); }
 }
 function save() { storage.setItem(KEY, JSON.stringify(state)); }
-const dayKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+// A learning day is the student's LOCAL calendar day (YYYY-MM-DD in the device's timezone).
+const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** the local day before `day` (handles month ends and daylight-saving changes) */
+const prevDay = (day) => { const [y, m, d] = day.split('-').map(Number); return dayKey(new Date(y, m - 1, d - 1, 12).getTime()); };
+/** milliseconds until the next local midnight (when the daily goal resets) */
+export const msToMidnight = (t = Date.now()) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime() - t; };
 
 /** Level from XP: level n starts at 50·n·(n−1) XP (0, 100, 300, 600, …). */
 export function levelInfo(xp) {
@@ -25,7 +30,7 @@ export function levelInfo(xp) {
   return { level: n, into: xp - lo, need: hi - lo, frac: (xp - lo) / (hi - lo) };
 }
 export const todayXP = (st, t = Date.now()) => (st.daily && st.daily.day === dayKey(t) ? st.daily.xp : 0);
-export { dayKey };
+export { dayKey, prevDay };
 
 function act(day) { state.activity ||= {}; return (state.activity[day] ||= { xp: 0, levels: 0, secs: 0 }); }
 
@@ -36,7 +41,7 @@ export const store = {
 
   addXP(n) {
     state.xp += n;
-    const today = dayKey(), yesterday = dayKey(Date.now() - DAY);
+    const today = dayKey(), yesterday = prevDay(today);
     if (!state.daily || state.daily.day !== today) state.daily = { day: today, xp: 0 };
     state.daily.xp += n;
     act(today).xp += n;
@@ -44,6 +49,8 @@ export const store = {
       state.streak.count = state.streak.last === yesterday ? state.streak.count + 1 : 1;
       state.streak.last = today;
     }
+    // a learning day = any XP earned that day (answers, levels, flashcard reviews, duels); one increment per day at most
+    state.streak.best = Math.max(state.streak.best || 0, state.streak.count);
     save();
   },
 
@@ -72,6 +79,15 @@ export const store = {
     return first ? [] : fresh;
   },
   badgeAt: (title) => state.badges?.[title]?.at ?? null,
+  /**
+   * The streak as it really is now: kept if the last learning day was today or yesterday (today still has time),
+   * 0 if a whole day was missed. Opening the app never changes it; only earning XP does.
+   */
+  streakNow(t = Date.now()) {
+    const s = state.streak || {}, today = dayKey(t);
+    const count = s.last === today || s.last === prevDay(today) ? s.count || 0 : 0;
+    return { count, today: s.last === today, best: Math.max(s.best || 0, s.count || 0) };
+  },
   /** all study time ever recorded, in seconds */
   totalSecs: () => Object.values(state.activity || {}).reduce((a, d) => a + (d.secs || 0), 0),
   /** true until the student has done anything at all (drives the first-time states) */

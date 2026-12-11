@@ -73,3 +73,20 @@ test('flashcard mission follows real card records, never inventing due cards', a
   assert.equal(missions(blank(), { cards: cardStatus([], blank(), now), now }).length, 2);
   assert.equal(whenText(now + 864e5 * 1.2, now), 'tomorrow');
 });
+
+test('streak: local days, one step per day, ends after a missed day, badges keep the best', async () => {
+  const mem = {}; globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } };
+  const { store, dayKey: dk, prevDay } = await import('../js/engine/store.js?streak');
+  store.reset();
+  assert.equal(prevDay('2026-03-01'), '2026-02-28'); assert.equal(prevDay('2026-01-01'), '2025-12-31');
+  assert.equal(store.streakNow().count, 0);
+  store.addXP(10); store.addXP(10);
+  assert.deepEqual(store.streakNow(), { count: 1, today: true, best: 1 }, 'two XP events on one day count once');
+  const st = store.get(), today = dk();
+  st.streak = { count: 5, last: prevDay(today), best: 5 };
+  assert.deepEqual(store.streakNow(), { count: 5, today: false, best: 5 }, 'yesterday: still alive');
+  st.streak.last = prevDay(prevDay(today));
+  assert.equal(store.streakNow().count, 0, 'a missed day ends it');
+  store.addXP(5); assert.equal(store.get().streak.count, 1);
+  assert.ok(badges({ ...blank(), streak: { count: 1, best: 7 } }, worlds).find((b) => b.title === 'On fire').got);
+});

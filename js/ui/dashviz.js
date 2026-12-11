@@ -90,6 +90,27 @@ export function studyChart(days, { fresh = false, cta = '#/' } = {}) {
   return `<div class="scwrap">${plot}<div class="scempty"><b>No activity yet. Let's change that!</b><span>Each lesson you finish plots your XP and study time here.</span><a class="btn primary" href="${cta}">${icon('play')} Start learning</a></div></div>`;
 }
 
+// ---------- streak ----------
+export const STREAK_MILESTONES = [3, 7, 14, 30];
+const flameTier = (n) => (n <= 0 ? 'off' : n === 1 ? 'lit' : n < 7 ? 'warm' : n < 14 ? 'hot' : n < 30 ? 'blaze' : 'legend');
+/**
+ * sn = store.streakNow(); week = store.week(7); opts.ignite: the streak just started; opts.milestone: a milestone reached
+ * today that this screen has not celebrated yet (number) and the badge it earned (title). Status is always spelled out in
+ * words, never by colour alone.
+ */
+export function streakCard(sn, week, { ignite = false, milestone = 0, badge = '' } = {}) {
+  const n = sn.count, tier = flameTier(n), next = STREAK_MILESTONES.find((m) => m > n);
+  const title = n ? `${n}-day streak${n === 1 ? '!' : ''}` : 'Start your streak today!';
+  const status = !n ? 'Complete a learning activity to begin your journey.' : sn.today ? `${icon('check')} Today counted${next ? ` · ${next - n} day${next - n === 1 ? '' : 's'} to your ${next}-day milestone` : ' · legendary consistency'}` : `Not yet today: earn XP before midnight to keep it${next ? ` · ${next - n} to ${next} days` : ''}`;
+  const D = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const dots = week.map((d, i) => { const dt = new Date(d.day + 'T12:00:00'), on = d.xp > 0; return `<span class="sk-d${on ? ' on' : ''}${i === week.length - 1 ? ' today' : ''}" title="${fmtDate(dt)}: ${on ? `learned (${d.xp} XP)` : 'no learning'}"><i>${on ? icon('check') : ''}</i>${D[dt.getDay()]}</span>`; }).join('');
+  return `<div class="dcard dstat streak ${tier}${ignite ? ' ignite' : ''}${milestone ? ' milestone' : ''}" title="A learning day is any day you earn XP (answers, levels, flashcard reviews, duels), counted on your device's calendar. Missing a whole day ends the streak.${sn.best > n ? ` Best: ${sn.best} days.` : ''}">
+    <div class="sk-top"><span class="sk-flame" role="img" aria-label="${n ? `Streak active, ${n} day${n === 1 ? '' : 's'}` : 'No active streak'}"><svg viewBox="0 0 48 60" aria-hidden="true"><path class="f1" d="M24 2c4 10 18 18 18 34a18 18 0 0 1-36 0c0-8 4-14 8-18 0 6 2 10 6 12-2-12 0-20 4-28z"/><path class="f2" d="M24 24c3 6 10 10 10 18a10 10 0 0 1-20 0c0-5 3-8 5-10 0 4 2 6 4 7-1-6 0-11 1-15z"/></svg>${milestone ? '<span class="sk-spark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' : ''}</span>
+      <div><b>${title}</b><span class="sk-st">${status}</span></div></div>
+    <div class="sk-week" aria-label="Learning days this week">${dots}</div>
+    ${milestone ? `<div class="sk-toast" role="status">${icon('trophy')} ${milestone}-day milestone reached!${badge ? ` <b>${esc(badge)}</b> earned.` : ''}</div>` : ''}</div>`;
+}
+
 // ---------- daily goal ring ----------
 /**
  * tx = XP earned today (real), goal = daily target. from = what this screen showed last time today, so the number
@@ -102,7 +123,7 @@ export function dailyGoal(tx, goal, { from = 0, resetIn = 0 } = {}) {
   const celebrate = tx >= goal && from < goal;
   const h = Math.floor(resetIn / 3600e3), mm = Math.floor((resetIn % 3600e3) / 60000);
   const sub = state === 'done' ? (over ? `+${over} XP beyond today's goal` : 'Every extra XP still counts.') : `${goal - tx} XP to go${resetIn ? ` · resets in ${h ? `${h} h ` : ''}${mm} min` : ''}`;
-  return `<div class="dgoal ${state}${celebrate ? ' celebrate' : ''}" title="XP earned today (resets at midnight GMT). Earn ${goal} XP to complete the goal.">
+  return `<div class="dgoal ${state}${celebrate ? ' celebrate' : ''}" title="XP earned today (resets at midnight on your device's clock). Earn ${goal} XP to complete the goal.">
     <div class="dgring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="gt" cx="40" cy="40" r="34"/><circle class="gf${f ? '' : ' zero'}" cx="40" cy="40" r="34" pathLength="100" style="--p:${f1(f * 100)};--p0:${f1(f0 * 100)}"/>${over ? `<circle class="go" cx="40" cy="40" r="26" pathLength="100" style="--p:${f1(o * 100)}"/>` : ''}</svg>
       <div><b data-count="${tx}" data-from="${from}">${tx}</b><small>XP today</small></div>${celebrate ? '<span class="dgburst" aria-hidden="true">' + Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg"></i>`).join('') + '</span>' : ''}</div>
     <div class="dgtxt"><span>Daily Goal — ${goal} XP</span><b>${state === 'done' ? `${icon('check')} ` : ''}${msg}</b><small>${sub}</small></div></div>`;

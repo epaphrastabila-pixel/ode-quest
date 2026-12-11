@@ -14,7 +14,9 @@ export function badges(st, worlds) {
   const doneIn = (re) => levels.filter((l) => st.levels?.[l.id]?.done && re.test(l.id)).length;
   // world/level ids: MATH 251 w…, COE 253 d…, COE 281 c…, EE 271 e…
   const mathDone = doneIn(/^[wd]\d/), codeDone = levels.filter((l) => /^c\d/.test(l.id) && st.levels?.[l.id]?.done && l.steps?.some((s) => s.type === 'code' || s.type === 'predict')).length;
-  const cards = Object.keys(st.cards || {}).length, streak = st.streak?.count || 0, xp = st.xp || 0;
+  const cards = Object.keys(st.cards || {}).length, xp = st.xp || 0;
+  // streak badges are earned by the best streak ever reached, so a later missed day never takes a badge away
+  const streak = Math.max(st.streak?.best || 0, st.streak?.count || 0);
   return [
     ['play', 'First steps', 'Complete your first lesson', 'Common', done, 1, 'lesson'],
     ['star', 'Perfect thinker', 'Earn your first perfect (3★) score', 'Common', perfect, 1, 'perfect level'],
@@ -22,6 +24,8 @@ export function badges(st, worlds) {
     ['book', 'Math explorer', 'Complete 5 mathematics lessons (MATH 251 or COE 253)', 'Rare', mathDone, 5, 'math lessons'],
     ['code', 'Code apprentice', 'Complete your first C programming challenge', 'Rare', codeDone, 1, 'C challenge'],
     ['flame', 'On fire', '7-day streak', 'Rare', streak, 7, 'day streak'],
+    ['flame', 'Two-week scholar', 'Keep a 14-day learning streak', 'Epic', streak, 14, 'day streak'],
+    ['flame', 'Unstoppable', 'Keep a 30-day learning streak', 'Legendary', streak, 30, 'day streak'],
     ['target', 'Sharpshooter', '10 perfect (3★) levels', 'Rare', perfect, 10, 'perfect levels'],
     ['swords', 'Boss slayer', 'Beat a boss battle', 'Rare', bosses, 1, 'boss'],
     ['map', 'Explorer', 'Clear a whole world', 'Epic', cleared, 1, 'world'],

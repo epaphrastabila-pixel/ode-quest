@@ -1,9 +1,9 @@
 import { course, courses, setCourse, courseOfWorld, findLevel } from './content/index.js';
-import { store, levelInfo, todayXP } from './engine/store.js';
+import { store, levelInfo, todayXP, dayKey, msToMidnight } from './engine/store.js';
 import { rich } from './engine/tex.js';
 import { runLevel } from './modes/runner.js';
 import { runFlashcards } from './modes/flashcards.js';
-import { isMuted, setMuted } from './engine/sfx.js';
+import { isMuted, getSound, setSound, sfx, installClickSounds } from './engine/sfx.js';
 import { runArena, runBoard } from './modes/duel.js';
 import { playground } from './modes/code.js';
 import { runMap } from './modes/map.js';
@@ -17,9 +17,11 @@ import { portrait, dialogue, GUIDE_BY_COURSE, character } from './ui/characters.
 import { resolveMap } from './content/maps.js';
 import { courseThumb, slopeField } from './ui/thumbs.js';
 import { mountBoard } from './ui/leader.js';
-import { studyChart, radar, badgeShelf, nextAchievement, miniMap, dailyGoal, bindTips, countUp, safe } from './ui/dashviz.js';
+import { studyChart, radar, badgeShelf, nextAchievement, miniMap, dailyGoal, streakCard, STREAK_MILESTONES, bindTips, countUp, safe } from './ui/dashviz.js';
+import { companion, greeting } from './ui/companion.js';
 import { maybeWelcome, tourStage, setTour, coach } from './ui/firstrun.js';
 installIcons();
+if (typeof document !== 'undefined') installClickSounds();
 
 const root = document.getElementById('app');
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -141,17 +143,37 @@ function topbar(back, title = '') {
   return `${sidebar()}<header class="stop">
     ${back ? `<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>` : ''}<h1 class="stitle">${esc(title)}</h1>
     <span class="spill sxp" title="Experience points">${icon('bolt')}${s.xp.toLocaleString()} XP</span>
-    <span class="spill sst" title="Daily streak">${icon('flame')}${s.streak.count}</span>
-    <button class="icon-btn mute" aria-label="Sound on or off">${icon(isMuted() ? 'mute' : 'sound')}</button></header>`;
+    ${(() => { const sn = store.streakNow(); return `<span class="spill sst${sn.count ? '' : ' off'}" title="Learning streak: ${sn.count} day${sn.count === 1 ? '' : 's'}${sn.today ? ' (today counted)' : ''}" aria-label="Learning streak: ${sn.count} days">${icon('flame')}${sn.count}</span>`; })()}
+    <button class="icon-btn mute" aria-label="Sound settings" aria-haspopup="dialog" aria-expanded="false">${icon(isMuted() ? 'mute' : 'sound')}</button></header>`;
 }
 function bindTop() {
   const m = root.querySelector('.mute');
-  if (m) m.onclick = () => { setMuted(!isMuted()); m.innerHTML = icon(isMuted() ? 'mute' : 'sound'); };
+  if (m) m.onclick = () => soundPanel(m);
+}
+// sound settings: on/off, volume, and interface vs achievement sounds (saved on this device)
+function soundPanel(btn) {
+  const old = document.querySelector('.sndpop'); if (old) { old.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
+  const s = getSound(), pop = document.createElement('div');
+  pop.className = 'sndpop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Sound settings');
+  pop.innerHTML = `<b>Sound settings</b>
+    <label class="sw"><input type="checkbox" data-k="on" ${s.on ? 'checked' : ''}><span>Sound effects</span></label>
+    <label class="sv"><span>Volume <output>${Math.round(s.vol * 100)}%</output></span><input type="range" min="0" max="100" step="5" value="${Math.round(s.vol * 100)}" data-k="vol" aria-label="Sound volume"></label>
+    <label class="sw sm"><input type="checkbox" data-k="ui" ${s.ui ? 'checked' : ''}><span>Interface sounds <small>clicks, map transitions</small></span></label>
+    <label class="sw sm"><input type="checkbox" data-k="reward" ${s.reward ? 'checked' : ''}><span>Achievement sounds <small>XP, lessons, unlocks, badges, daily goal</small></span></label>
+    <button class="btn ghost sndtest">${icon('sound')} Play a sample</button>`;
+  document.body.appendChild(pop); btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect(); pop.style.top = `${r.bottom + 8}px`; pop.style.right = `${Math.max(8, innerWidth - r.right)}px`;
+  const sync = () => { const v = getSound(); pop.classList.toggle('off', !v.on); btn.innerHTML = icon(v.on ? 'sound' : 'mute'); };
+  pop.querySelectorAll('[data-k]').forEach((el) => { el.oninput = () => { const k = el.dataset.k; setSound({ [k]: k === 'vol' ? el.value / 100 : el.checked }); if (k === 'vol') pop.querySelector('output').textContent = `${el.value}%`; sync(); }; });
+  pop.querySelector('.sndtest').onclick = () => sfx(getSound().reward ? 'right' : 'whoosh');
+  sync(); pop.querySelector('input').focus();
+  const close = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !pop.contains(e.target) && !btn.contains(e.target)) { pop.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', close, true); document.removeEventListener('keydown', close, true); } };
+  document.addEventListener('pointerdown', close, true); document.addEventListener('keydown', close, true);
+  addEventListener('hashchange', () => pop.remove(), { once: true });
 }
 
 // ---- home / world map ----
 const bar = (f, c) => `<div class="dbar"><i style="width:${Math.max(0, Math.min(1, f)) * 100}%${c ? `;background:${c}` : ''}"></i></div>`;
-const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const courseXP = (c) => c.worlds.flatMap((w) => w.levels).reduce((a, l) => { const r = store.level(l.id); return a + (r?.done ? 30 + r.stars * 10 : 0); }, 0);
 const coursePct = (c) => { const ls = c.worlds.flatMap((w) => w.levels); return ls.length ? ls.filter((l) => store.level(l.id)?.done).length / ls.length : 0; };
 
@@ -212,12 +234,11 @@ function worldInfo(w) {
 }
 // where each badge is earned, for the Next achievement "Go" button
 const badgeHref = (b, nx) => ({ 'Math explorer': '#/course/math251', 'Code apprentice': '#/course/coe281', Builder: '#/course/coe281', 'Memory master': '#/cards', Explorer: '#/map', 'Boss slayer': '#/map' })[b.title] || (nx ? `#/play/${nx.l.id}` : '#/map');
-// the daily goal resets at the same boundary the XP store uses (dayKey = the UTC date, which is Ghana time)
-const msToReset = () => { const n = new Date(); return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1) - n.getTime(); };
+// the daily goal and streak use the student's local calendar day (store.dayKey); both reset at local midnight
 // keep the dashboard live without a manual refresh: progress saved in another tab, returning to this tab, and the daily reset
 const onDash = () => ['', '#', '#/'].includes(location.hash) && !!root.querySelector('.dash');
 let dayTimer = null;
-function armDayReset() { clearTimeout(dayTimer); dayTimer = setTimeout(() => { if (onDash()) home(); armDayReset(); }, Math.min(msToReset() + 1000, 2 ** 31 - 1)); }
+function armDayReset() { clearTimeout(dayTimer); dayTimer = setTimeout(() => { if (onDash()) home(); armDayReset(); }, Math.min(msToMidnight() + 1000, 2 ** 31 - 1)); }
 if (typeof window !== 'undefined' && !new URLSearchParams(location.search).has('selftest')) {
   addEventListener('storage', (e) => { if (e.key === 'odequest.v1') { store.reload(); if (onDash()) home(); } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && onDash()) home(); });
@@ -230,7 +251,7 @@ const writeSeen = (o) => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(o
 function home() {
   const st = store.get(), nx = nextLevel(), cs = cardsNow(), due = cs.due, L = levelInfo(st.xp), tx = todayXP(st);
   const name = getProfile().name || 'Explorer', open = unlockedWorlds(), isNew = store.isNew(), totalSecs = store.totalSecs();
-  const streakLost = st.streak.last && st.streak.last < new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+  const sn = store.streakNow();
   const lv = Object.values(st.levels), done = lv.filter((l) => l.done).length, perfect = lv.filter((l) => l.stars >= 3).length;
   const m = Object.values(st.mastery).reduce((a, x) => [a[0] + x.right, a[1] + x.total], [0, 0]);
   const weak = open.filter((w) => store.mastery(w.id) !== null).sort((x, y) => store.mastery(x.id) - store.mastery(y.id))[0];
@@ -238,27 +259,27 @@ function home() {
   const allB = badges(st, courses.flatMap((c) => c.worlds)), got = allB.filter((b) => b.got), nextB = nextBadge(allB);
   const seen = readSeen(), newlyGot = store.noteBadges(got.map((b) => b.title));
   const popped = seen ? got.filter((b) => (store.badgeAt(b.title) || 0) > seen.t).map((b) => b.title).concat(newlyGot) : [];
-  const today = new Date().toISOString().slice(0, 10), freshToday = !!(seen && seen.day === today && todayXP(st) > (seen.today || 0));
+  const today = dayKey(), freshToday = !!(seen && seen.day === today && todayXP(st) > (seen.today || 0));
   const wk = store.week(7), wkXP = wk.reduce((a, d) => a + d.xp, 0), wkMin = Math.round(wk.reduce((a, d) => a + d.secs, 0) / 60), activeDays = wk.filter((d) => d.xp).length;
-  const streakRisk = st.streak.count > 0 && st.streak.last !== new Date().toISOString().slice(0, 10);
-  const reminders = [due ? `<a href="#/cards">${icon('cards')}<span><b>${due} flashcard${due > 1 ? 's' : ''} due for review</b> Review now so they stick.</span></a>` : '', streakRisk ? `<a href="${nx ? `#/play/${nx.l.id}` : '#/'}">${icon('flame')}<span><b>Keep your ${st.streak.count}-day streak</b> Earn some XP today.</span></a>` : ''].filter(Boolean).join('');
+  const streakRisk = sn.count > 0 && !sn.today;
+  const reminders = [due ? `<a href="#/cards">${icon('cards')}<span><b>${due} flashcard${due > 1 ? 's' : ''} due for review</b> Review now so they stick.</span></a>` : '', streakRisk ? `<a href="${nx ? `#/play/${nx.l.id}` : '#/'}">${icon('flame')}<span><b>Keep your ${sn.count}-day streak</b> Earn some XP today.</span></a>` : ''].filter(Boolean).join('');
   root.innerHTML = `${topbar(null, 'Dashboard')}<div class="dash"><main class="dbody">
     <section class="dhero2">${landscape(course.id, 'dh-art')}
       <div class="dh-in">
         <div class="dh-left"><a class="dcourse" href="#/courses">${esc(course.code)} · ${esc(course.title)} ${icon('back', 'rot')}</a>
-          <h2>${greet()}, ${esc(name)}.</h2><p>${esc(course.tagline)}</p>
+          <div class="dgreet">${companion()}<div><h2>${esc(greeting(getProfile().name))}</h2><p>${esc(course.tagline)}</p></div></div>
           ${continueCard(isNew)}</div>
         <div class="dh-right">
           <div class="dlvl"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="rt"/><circle cx="40" cy="40" r="34" class="rf"${L.frac ? '' : ' hidden'} style="stroke-dasharray:${(L.frac * 213.6).toFixed(1)} 213.6"/></svg><div><b>${L.level}</b><small>level</small></div></div>
           <div class="dmeters"><div class="dlname" title="Your level rises as you earn XP: 100 XP for level 2, then 200 more for level 3, and so on.">Level ${L.level} — ${levelName(L.level)}</div><div><span>To level ${L.level + 1} — ${levelName(L.level + 1)}</span>${bar(Math.max(L.frac, st.xp ? 0 : 0.02))}<small>${st.xp ? `${L.into} / ${L.need} XP` : `Earn ${L.need} XP to level up`}</small></div>
           </div>
-          ${safe(() => dailyGoal(tx, DAILY_GOAL, { from: seen?.day === today ? Math.min(seen.today || 0, tx) : 0, resetIn: msToReset() }), 'Daily goal')}</div>
+          ${safe(() => dailyGoal(tx, DAILY_GOAL, { from: seen?.day === today ? Math.min(seen.today || 0, tx) : 0, resetIn: msToMidnight() }), 'Daily goal')}</div>
       </div></section>
     ${reminders ? `<section class="drem">${reminders}</section>` : ''}
     <section class="dstats">
       ${statTile('bolt', st.xp > 0, `<span data-count="${st.xp}" data-from="${Math.min(seen?.xp ?? st.xp, st.xp)}">${st.xp.toLocaleString()}</span>`, 'Total XP', 'Your journey begins here!', 'Complete your first lesson to earn XP.', 'Experience points: earned for every correct answer and every level you clear.')}
       ${statTile('check', done > 0, `<span data-count="${done}" data-from="${Math.min(seen?.done ?? done, done)}">${done}</span>`, `Lesson${done === 1 ? '' : 's'} completed`, 'Your first lesson awaits.', 'Completed lessons will appear here.', 'Levels you have finished in any course.')}
-      ${statTile('flame', st.streak.count > 0 && !streakLost, `${st.streak.count} day${st.streak.count === 1 ? '' : 's'}`, 'Current streak', 'Start your learning streak today.', 'Earn XP on consecutive days to build it.', 'Days in a row on which you earned XP.')}
+      ${safe(() => { const ms0 = STREAK_MILESTONES.filter((k) => k <= sn.count && sn.today && (seen?.streak ?? sn.count) < k).pop() || 0; return streakCard(sn, wk, { ignite: sn.count === 1 && sn.today && (seen?.streak ?? 1) === 0, milestone: ms0, badge: ms0 ? allB.find((b) => b.unit === 'day streak' && b.need === ms0)?.title : '' }); }, 'Streak')}
       ${statTile('clock', totalSecs >= 60, fmtTime(totalSecs), 'Study time', 'Your learning hours will appear here.', 'Time spent in lessons is counted automatically.', 'Time spent finishing levels (up to 30 minutes counted per level).')}
     </section>
     <div class="dgrid">
@@ -301,7 +322,7 @@ function home() {
   mountBoard(root.querySelector('.dlb'), { configured: isConfigured(), load: () => leaderboard(prof.cls, 50), myXP: st.xp, myName: prof.name || 'You', compact: true,
     cta: prof.name ? '' : `<a class="btn ghost" href="#/arena">${icon('user')} Set up your player card</a>` });
   bindTips(root); countUp(root);
-  writeSeen({ t: Date.now(), xp: st.xp, done, day: today, today: todayXP(st) });
+  writeSeen({ t: Date.now(), xp: st.xp, done, day: today, today: todayXP(st), streak: sn.count });
   maybeWelcome(root, { isNew, go });
 }
 
@@ -348,6 +369,7 @@ function chooser() {
 // ---- a world's level path ----
 function worldScreen(w) {
   if (!w || !worldUnlocked(w)) return go('#/');
+  sfx('whoosh'); // only audible after a tap: never on a direct page load
   const recs = w.levels.map((l) => store.level(l.id)), doneN = recs.filter((r) => r?.done).length, stars = worldStars(w), max = w.levels.length * 3;
   const cur = w.levels.findIndex((l, i) => levelUnlocked(w, i) && !store.level(l.id)?.done), next = cur >= 0 ? w.levels[cur] : null;
   const island = resolveMap(course).islands.find((s) => s.worlds.includes(w.id));

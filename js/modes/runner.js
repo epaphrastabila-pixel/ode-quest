@@ -1,11 +1,11 @@
 // Plays a level: quest / puzzle / sim / mission (learn-by-doing with retries) and boss battles (hearts + timer).
 import { rich } from '../engine/tex.js';
-import { store } from '../engine/store.js';
+import { store, todayXP } from '../engine/store.js';
 import { STEP_TYPES, resolveStep } from './steps.js';
-import { sfx } from '../engine/sfx.js';
+import { sfx, sfxSequence } from '../engine/sfx.js';
 import { icon } from '../ui/icons.js';
 import { TUTOR_ENABLED } from '../net/tutor.js';
-import { badges } from '../engine/badges.js';
+import { badges, DAILY_GOAL } from '../engine/badges.js';
 
 const HEROES = {
   knight: { name: 'Knight', trait: 'Persistence', perk: 'One extra heart.', color: '#3b82f6', svg: '<path d="M30 8l18 7v15c0 12-8 20-18 24C20 50 12 42 12 30V15z" fill="currentColor"/><path d="M30 16v30M21 26h18" stroke="#fff" stroke-width="4"/>' },
@@ -75,7 +75,7 @@ export function runLevel(root, world, level, opts) {
 function play(root, world, level, opts) {
   let { onExit, onDone, course } = opts;
   const hero = HEROES[opts.hero] || null, beforeBadges = opts.allWorlds ? badges(store.get(), opts.allWorlds).filter((b) => b.got).map((b) => b.title) : [], beforeOpen = opts.unlockedIds?.() || [];
-  const t0 = Date.now();
+  const t0 = Date.now(), xpTodayBefore = todayXP(store.get());
   const boss = level.type === 'boss';
   const steps = (boss ? shuffle(level.steps) : level.steps).map((s) => resolveStep(s));
   const maxHearts = (level.hearts || 3) + (opts.hero === 'knight' ? 1 : 0);
@@ -285,12 +285,13 @@ function play(root, world, level, opts) {
       stars = boss ? Math.min(3, hearts) : mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
       const bonus = boss ? 50 : 20; xpGained += bonus; store.addXP(bonus);
       store.completeLevel(level.id, stars, (Date.now() - t0) / 1000);
-      sfx('win');
     } else sfx('lose');
     const secs = Math.round((Date.now() - t0) / 1000), acc = graded ? Math.round((firstRight / graded) * 100) : null;
     const newBadges = opts.allWorlds ? badges(store.get(), opts.allWorlds).filter((b) => b.got && !beforeBadges.includes(b.title)) : [];
     if (opts.allWorlds) store.noteBadges(badges(store.get(), opts.allWorlds).filter((b) => b.got).map((b) => b.title)); // earned-on dates
     const newOpen = (opts.unlockedIds?.() || []).filter((id) => !beforeOpen.includes(id)).map((id) => opts.allWorlds.find((w) => w.id === id)).filter(Boolean);
+    // one sound per moment, played in turn: lesson complete, then the biggest extra (daily goal, unlock, badge)
+    if (won) sfxSequence(['win', xpTodayBefore < DAILY_GOAL && todayXP(store.get()) >= DAILY_GOAL ? 'goal' : null, newOpen.length ? 'unlock' : null, newBadges.length ? 'badge' : null].filter(Boolean));
     const li = world.levels.indexOf(level), nextL = world.levels[li + 1], nextW = newOpen[0];
     const nextHref = won ? (nextL ? `#/play/${nextL.id}` : nextW ? `#/w/${nextW.id}` : null) : null;
     root.innerHTML = `

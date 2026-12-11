@@ -2,7 +2,7 @@
 
 const KEY = 'odequest.v1';
 const DAY = 86400000;
-const blank = () => ({ xp: 0, streak: { count: 0, last: null }, levels: {}, mastery: {}, cards: {}, daily: { day: null, xp: 0 } });
+const blank = () => ({ xp: 0, streak: { count: 0, last: null }, levels: {}, mastery: {}, cards: {}, daily: { day: null, xp: 0 }, activity: {} });
 
 const storage = typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null, setItem: () => {} };
 let state = load();
@@ -22,6 +22,8 @@ export function levelInfo(xp) {
 export const todayXP = (st, t = Date.now()) => (st.daily && st.daily.day === dayKey(t) ? st.daily.xp : 0);
 export { dayKey };
 
+function act(day) { state.activity ||= {}; return (state.activity[day] ||= { xp: 0, levels: 0, secs: 0 }); }
+
 export const store = {
   get: () => state,
   reset() { state = blank(); save(); },
@@ -32,6 +34,7 @@ export const store = {
     const today = dayKey(), yesterday = dayKey(Date.now() - DAY);
     if (!state.daily || state.daily.day !== today) state.daily = { day: today, xp: 0 };
     state.daily.xp += n;
+    act(today).xp += n;
     if (state.streak.last !== today) {
       state.streak.count = state.streak.last === yesterday ? state.streak.count + 1 : 1;
       state.streak.last = today;
@@ -40,11 +43,14 @@ export const store = {
   },
 
   level: (id) => state.levels[id],
-  completeLevel(id, stars) {
+  completeLevel(id, stars, seconds = 0) {
     const prev = state.levels[id];
     state.levels[id] = { stars: Math.max(stars, prev?.stars || 0), done: true, at: Date.now() };
+    const a = act(dayKey()); a.levels++; a.secs += Math.min(1800, Math.max(0, Math.round(seconds)));
     save();
   },
+  /** last n days of activity, oldest first: [{day, xp, levels, secs}] */
+  week(n = 7) { return Array.from({ length: n }, (_, i) => { const d = dayKey(Date.now() - (n - 1 - i) * DAY); return { day: d, ...(state.activity?.[d] || { xp: 0, levels: 0, secs: 0 }) }; }); },
 
   // first-attempt accuracy per world → "Exam radar"
   record(worldId, ok) {

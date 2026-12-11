@@ -5,6 +5,7 @@ import { resolveMap } from '../content/maps.js';
 import { store, levelInfo } from '../engine/store.js';
 import { badges } from '../engine/badges.js';
 import { isMuted, setMuted } from '../engine/sfx.js';
+import { icon } from '../ui/icons.js';
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PREF = 'odequest.mapprefs';
@@ -140,7 +141,7 @@ export function runMap(root, ctx) {
 
   const st = store.get(), L = levelInfo(st.xp);
   const PANELS = {
-    ach: () => { const b = badges(st, ctx.allWorlds); return `<h2>🏆 Achievements</h2><p class="muted small">${b.filter((x2) => x2.got).length} of ${b.length} earned</p><div class="dbadges">${b.map((x2) => `<div class="dbadge${x2.got ? '' : ' locked'}"><div class="dic">${x2.icon}</div><b>${x2.title}</b><small>${x2.got ? x2.desc : `${x2.desc} · ${x2.have}/${x2.need}`}</small><span class="drar">${x2.rarity}</span></div>`).join('')}</div>`; },
+    ach: () => { const b = badges(st, ctx.allWorlds); return `<h2>🏆 Achievements</h2><p class="muted small">${b.filter((x2) => x2.got).length} of ${b.length} earned</p><div class="dbadges">${b.map((x2) => `<div class="dbadge${x2.got ? '' : ' locked'}"><div class="dic">${icon(x2.icon)}</div><b>${x2.title}</b><small>${x2.got ? x2.desc : `${x2.desc} · ${x2.have}/${x2.need}`}</small><span class="drar">${x2.rarity}</span></div>`).join('')}</div>`; },
     inv: () => { const tot = course.worlds.reduce((a, w) => a + worldStars(w), 0); return `<h2>🎒 Rewards</h2><div class="astats"><div><b>${st.xp}</b><span>XP</span></div><div><b>${L.level}</b><span>level</span></div><div><b>🔥 ${st.streak.count}</b><span>streak</span></div><div><b>★ ${tot}</b><span>stars here</span></div></div><div class="dbar"><i style="width:${L.frac * 100}%"></i></div><p class="small muted">${L.into}/${L.need} XP to level ${L.level + 1}.</p><p class="awarn">🛍️ The reward shop and collectible items are not built yet. Your XP and stars are saved and will count when it opens.</p>`; },
     set: () => `<h2>⚙️ Map settings</h2><p class="muted small">These only change the map on this device.</p>
       <label class="arow"><input type="checkbox" data-pref="motion" ${P.motion ? 'checked' : ''}> Animations (waves, clouds, floating islands)</label>

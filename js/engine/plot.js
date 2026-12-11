@@ -16,6 +16,9 @@ export function plot(canvas, spec) {
   const L = 38, R = 10, T = 10, B = 26;
   const X = (x) => L + ((x - xmin) / (xmax - xmin)) * (W - L - R);
   const Y = (y) => H - B - ((y - ymin) / (ymax - ymin)) * (H - T - B);
+  // colours in content were picked for a dark canvas; deepen the pale ones so they read on white
+  const TONE = { '#5eead4': '#0d9488', '#fbbf24': '#d97706', '#34d399': '#059669', '#f87171': '#dc2626', '#94a3b8': '#64748b', '#fde68a': '#b45309', '#a78bfa': '#7c3aed', '#f472b6': '#db2777', '#818cf8': '#4f46e5', '#fb923c': '#ea580c', '#eab308': '#b7791f', '#84cc16': '#4d7c0f', '#7c9cff': '#5b4ee8', '#22c55e': '#15803d' };
+  const tone = (c) => TONE[c] || c;
   const css = getComputedStyle(document.documentElement);
   const grid = css.getPropertyValue('--plot-grid').trim() || '#2a3350';
   const axis = css.getPropertyValue('--plot-axis').trim() || '#8b95b5';
@@ -59,17 +62,17 @@ export function plot(canvas, spec) {
   }
   // guide lines
   for (const h of spec.hlines || []) {
-    g.strokeStyle = h.color || axis; g.setLineDash([5, 4]); g.lineWidth = 1.2;
+    g.strokeStyle = tone(h.color) || axis; g.setLineDash([5, 4]); g.lineWidth = 1.2;
     g.beginPath(); g.moveTo(L, Y(h.y)); g.lineTo(W - R, Y(h.y)); g.stroke(); g.setLineDash([]);
-    if (h.label) { g.fillStyle = h.color || text; g.textAlign = 'left'; g.fillText(h.label, L + 4, Y(h.y) - 4); }
+    if (h.label) { g.fillStyle = tone(h.color) || text; g.textAlign = 'left'; g.fillText(h.label, L + 4, Y(h.y) - 4); }
   }
   for (const v of spec.vlines || []) {
-    g.strokeStyle = v.color || axis; g.setLineDash([5, 4]); g.lineWidth = 1.2;
+    g.strokeStyle = tone(v.color) || axis; g.setLineDash([5, 4]); g.lineWidth = 1.2;
     g.beginPath(); g.moveTo(X(v.x), T); g.lineTo(X(v.x), H - B); g.stroke(); g.setLineDash([]);
   }
   // curves
   for (const c of spec.curves || []) {
-    g.strokeStyle = c.color || '#5eead4'; g.lineWidth = c.width || 2.4; g.setLineDash(c.dash || []);
+    g.strokeStyle = tone(c.color || '#5eead4'); g.lineWidth = c.width || 2.4; g.setLineDash(c.dash || []);
     g.beginPath(); let pen = false;
     const N = 400;
     for (let k = 0; k <= N; k++) {
@@ -82,10 +85,10 @@ export function plot(canvas, spec) {
   g.restore();
   // points
   for (const p of spec.points || []) {
-    g.fillStyle = p.color || '#fbbf24';
+    g.fillStyle = tone(p.color || '#fbbf24');
     g.beginPath(); g.arc(X(p.x), Y(p.y), p.r || 6, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#0b1020'; g.lineWidth = 2; g.stroke();
-    if (p.label) { g.fillStyle = p.color || '#fbbf24'; g.textAlign = 'left'; g.font = 'bold 12px system-ui'; g.fillText(p.label, X(p.x) + 9, Y(p.y) - 8); g.font = '11px system-ui'; }
+    g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+    if (p.label) { g.fillStyle = tone(p.color || '#fbbf24'); g.textAlign = 'left'; g.font = 'bold 12px system-ui'; g.fillText(p.label, X(p.x) + 9, Y(p.y) - 8); g.font = '11px system-ui'; }
   }
 }
 

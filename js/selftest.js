@@ -189,9 +189,9 @@ async function playDuels(host, mockUrl) {
   }
 }
 
-export async function selftest() {
+export async function selftest({ route } = {}) {
   const app = document.getElementById('app');
-  const saved = localStorage.getItem(KEY), wasMuted = isMuted();
+  const saved = localStorage.getItem(KEY), savedCourse = localStorage.getItem('odequest.course'), wasMuted = isMuted();
   localStorage.removeItem(KEY); store.reload(); setMuted(true); // start from a truly empty save
   app.innerHTML = '<h2 style="padding:20px">Running self-test…</h2><div id="st-host" style="position:absolute;left:-9999px;width:430px"></div>';
   const host = document.getElementById('st-host');
@@ -233,8 +233,21 @@ export async function selftest() {
     root.remove();
     rows.push({ id: `map-${c.id}`, title: 'Adventure map', steps: 0, stars: log.length ? 0 : 3, log });
   }
+  // every main screen renders (in the real #app) with its key parts
+  if (route && !only) {
+    const app = document.getElementById('app'), keep = [...app.childNodes];
+    const screens = [['#/', '.dhero2'], ['#/courses', '.ccard'], ['#/map', '.adest'], ['#/lab', '.cpg'], ['#/cards', '.runner, .result'], ['#/arena', '.stop'], [`#/w/${courses[0].worlds[0].id}`, '.node'], ['#/course/coe281', '.dhero2']];
+    for (const [h, sel] of screens) {
+      const log = [];
+      try { history.replaceState(null, '', h); route(); await tick(40); if (!app.querySelector(sel)) log.push(`missing ${sel}`); if (!app.querySelector('.sside') && !h.startsWith('#/cards')) log.push('no sidebar'); }
+      catch (e) { log.push(`exception: ${e.message}`); }
+      rows.push({ id: `screen${h.replace(/[#/]/g, '-')}`, title: 'Screen', steps: 0, stars: log.length ? 0 : 3, log });
+    }
+    history.replaceState(null, '', '#/'); app.replaceChildren(...keep);
+  }
   // restore the real player's save
   if (saved === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, saved);
+  if (savedCourse === null) localStorage.removeItem('odequest.course'); else localStorage.setItem('odequest.course', savedCourse);
   store.reload();
   setMuted(wasMuted);
 

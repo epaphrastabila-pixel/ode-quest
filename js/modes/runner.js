@@ -8,6 +8,7 @@ const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { co
 const TYPE_ICON = { quest: '📖', puzzle: '🧩', sim: '🔬', mission: '🕵️', boss: '👹', project: '🛠️', lab: '🧪' };
 
 export function runLevel(root, world, level, { onExit, onDone }) {
+  const t0 = Date.now();
   const boss = level.type === 'boss';
   const steps = (boss ? shuffle(level.steps) : level.steps).map((s) => resolveStep(s));
   const maxHearts = level.hearts || 3;
@@ -146,7 +147,7 @@ export function runLevel(root, world, level, { onExit, onDone }) {
     if (won) {
       stars = boss ? hearts : mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
       const bonus = boss ? 50 : 20; xpGained += bonus; store.addXP(bonus);
-      store.completeLevel(level.id, stars);
+      store.completeLevel(level.id, stars, (Date.now() - t0) / 1000);
       sfx('win');
     } else sfx('lose');
     root.innerHTML = `

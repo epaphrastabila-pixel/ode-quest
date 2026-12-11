@@ -9,6 +9,9 @@ import { playground } from './modes/code.js';
 import { runMap } from './modes/map.js';
 import { syncPlayer, isConfigured, getProfile, leaderboard } from './net/online.js';
 import { badges, missions, DAILY_GOAL } from './engine/badges.js';
+import { icon, installIcons } from './ui/icons.js';
+import { landscape } from './ui/art.js';
+installIcons();
 
 const root = document.getElementById('app');
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -57,11 +60,11 @@ function route() {
     if (!f || !levelUnlocked(f.world, f.index)) return go('#/');
     return runLevel(root, f.world, f.level, { onExit: () => go(`#/w/${f.world.id}`), onDone: () => { syncPlayer(); go(`#/w/${f.world.id}`); } });
   }
-  const chrome = { header: topbar, bindTop, go, worlds: unlockedWorlds() };
+  const chrome = { header: (b) => topbar(b, location.hash.startsWith('#/board') ? 'Leaderboard' : 'Duel arena'), bindTop, go, worlds: unlockedWorlds() };
   if (page === 'arena') return runArena(root, chrome);
   if (page === 'board') return runBoard(root, chrome);
   if (page === 'lab') return labScreen();
-  if (page === 'map') { if (arg) setCourse(arg); return runMap(root, { course, allWorlds: courses.flatMap((c) => c.worlds), worldUnlocked, worldDone, worldStars, header: topbar, bindTop, go }); }
+  if (page === 'map') { if (arg) setCourse(arg); return runMap(root, { course, allWorlds: courses.flatMap((c) => c.worlds), worldUnlocked, worldDone, worldStars, header: (b) => topbar(b, 'Adventure map'), bindTop, go }); }
   if (page === 'cards') return runFlashcards(root, unlockedWorlds(), { onExit: () => go('#/') });
   home();
 }
@@ -75,7 +78,7 @@ const LAB_EXAMPLES = {
   'Pointer swap': '#include <stdio.h>\n\nvoid swap(int *a, int *b) {\n    int t = *a;\n    *a = *b;\n    *b = t;\n}\n\nint main() {\n    int x = 3, y = 8;\n    swap(&x, &y);\n    printf("x = %d, y = %d\\n", x, y);\n    return 0;\n}\n',
 };
 function labScreen() {
-  root.innerHTML = `${topbar('#/')}<main class="wrap"><h2>🧪 C Lab</h2><p class="muted small">Your own C playground. It runs offline and saves your code on this device. ▶ Run asks for input when your program uses scanf; 👣 Step through explains every line.</p>
+  root.innerHTML = `${topbar('#/', 'C Lab')}<main class="wrap"><h2>C Lab</h2><p class="muted small">Your own C playground. It runs offline and saves your code on this device. ▶ Run asks for input when your program uses scanf; 👣 Step through explains every line.</p>
     <div class="labex">${Object.keys(LAB_EXAMPLES).map((k) => `<button type="button" class="btn ghost" data-k="${esc(k)}">${esc(k)}</button>`).join(' ')}</div><div class="labpg"></div></main>`;
   bindTop();
   const pg = playground(LAB_EXAMPLES.Hello, { id: 'lab', title: 'Scratchpad' });
@@ -83,111 +86,120 @@ function labScreen() {
   root.querySelectorAll('.labex button').forEach((b) => { b.onclick = () => { if (pg.code.trim() === '' || confirm('Replace your code with this example?')) pg.code = LAB_EXAMPLES[b.dataset.k]; }; });
 }
 
-function topbar(back) {
+// ---- shared shell: sidebar (bottom bar on phones) + top bar. Screens just put their content after it.
+function sidebar() {
+  const h = location.hash || '#/', name = getProfile().name || 'Player', L = levelInfo(store.get().xp);
+  const NAV = [['#/', 'home', 'Dashboard'], ['#/map', 'map', 'Adventure map'], ['#/courses', 'globe', 'Courses'], ['#/cards', 'cards', 'Flashcards'], ['#/arena', 'swords', 'Duel arena'],
+    ...(isConfigured() ? [['#/board', 'trophy', 'Leaderboard']] : []), ['#/lab', 'code', 'C Lab']];
+  const cur = NAV.filter(([href]) => href !== '#/' && h.startsWith(href)).map(([href]) => href)[0] || (h === '#/' || h === '' ? '#/' : null);
+  return `<aside class="sside"><a class="sbrand" href="#/"><b>∂y</b><span>ODE Quest</span></a>
+    <nav class="snav" aria-label="Main">${NAV.map(([href, ic, t]) => `<a href="${href}"${href === cur ? ' aria-current="page"' : ''}>${icon(ic)}<span>${t}</span></a>`).join('')}</nav>
+    <a class="sme" href="#/arena"><span class="sav">${esc((name[0] || 'P').toUpperCase())}</span><span><b>${esc(name)}</b><small>Level ${L.level} · ${esc(course.code)}</small></span></a></aside>`;
+}
+function topbar(back, title = '') {
   const s = store.get();
-  return `<header class="top">
-    ${back ? `<a class="icon-btn" href="${back}">←</a>` : '<div class="logo">∂y<span>Quest</span></div>'}
-    <div class="stats">
-      <span title="Daily streak">🔥 ${s.streak.count}</span>
-      <span title="Experience points">⚡ ${s.xp} XP</span>
-      <button class="icon-btn mute" title="Sound">${isMuted() ? '🔇' : '🔊'}</button>
-    </div></header>`;
+  return `${sidebar()}<header class="stop">
+    ${back ? `<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>` : ''}<h1 class="stitle">${esc(title)}</h1>
+    <span class="spill sxp" title="Experience points">${icon('bolt')}${s.xp.toLocaleString()} XP</span>
+    <span class="spill sst" title="Daily streak">${icon('flame')}${s.streak.count}</span>
+    <button class="icon-btn mute" aria-label="Sound on or off">${icon(isMuted() ? 'mute' : 'sound')}</button></header>`;
 }
 function bindTop() {
-  root.querySelector('.mute').onclick = (e) => { setMuted(!isMuted()); e.currentTarget.textContent = isMuted() ? '🔇' : '🔊'; };
+  const m = root.querySelector('.mute');
+  if (m) m.onclick = () => { setMuted(!isMuted()); m.innerHTML = icon(isMuted() ? 'mute' : 'sound'); };
 }
 
 // ---- home / world map ----
-const KID = `<svg class="dkid" viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="72" fill="#fff" opacity=".18"/><path d="M30 150c0-30 20-46 45-46s45 16 45 46z" fill="#ffb020"/><path d="M60 106l15 14 15-14" fill="#fff"/><circle cx="75" cy="66" r="34" fill="#ffd6a5"/><path d="M40 62c0-26 18-34 35-34s35 8 35 32c-10-8-22-12-35-12s-25 4-35 14z" fill="#3b2a1e"/><circle cx="63" cy="70" r="4.5" fill="#2b1d14"/><circle cx="87" cy="70" r="4.5" fill="#2b1d14"/><circle cx="64.5" cy="68.5" r="1.5" fill="#fff"/><circle cx="88.5" cy="68.5" r="1.5" fill="#fff"/><path d="M64 84q11 10 22 0" stroke="#c2410c" stroke-width="4" fill="none" stroke-linecap="round"/><circle cx="52" cy="80" r="5" fill="#ffadad"/><circle cx="98" cy="80" r="5" fill="#ffadad"/><path d="M108 28l4 9 9 4-9 4-4 9-4-9-9-4 9-4z" fill="#ffd34d"/></svg>`;
-const STARS = '<svg class="dstars" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true"><g fill="#fff"><circle cx="80" cy="40" r="3" opacity=".7"/><circle cx="420" cy="30" r="2"/><circle cx="560" cy="260" r="3" opacity=".6"/><circle cx="930" cy="50" r="2"/><circle cx="700" cy="20" r="2.5" opacity=".8"/><path d="M640 70l6 14 14 6-14 6-6 14-6-14-14-6 14-6z" opacity=".5"/><path d="M230 30l4 9 9 4-9 4-4 9-4-9-9-4 9-4z" opacity=".6"/><path d="M880 240l5 11 11 5-11 5-5 11-5-11-11-5 11-5z" opacity=".45"/></g></svg>';
-const RAR = { Common: ['#e6efff', '#2563eb'], Rare: ['#fde8f3', '#db2777'], Epic: ['#efe9ff', '#7c3aed'], Legendary: ['#fff4dc', '#b45309'] };
+const RAR = { Common: ['#eef2ff', '#3f51b5'], Rare: ['#ecfdf5', '#047857'], Epic: ['#f3efff', '#5b3fd6'], Legendary: ['#fdf6e3', '#8a5a00'] };
 const bar = (f, c) => `<div class="dbar"><i style="width:${Math.max(0, Math.min(1, f)) * 100}%${c ? `;background:${c}` : ''}"></i></div>`;
+const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
+const courseXP = (c) => c.worlds.flatMap((w) => w.levels).reduce((a, l) => { const r = store.level(l.id); return a + (r?.done ? 30 + r.stars * 10 : 0); }, 0);
+const coursePct = (c) => { const ls = c.worlds.flatMap((w) => w.levels); return ls.length ? ls.filter((l) => store.level(l.id)?.done).length / ls.length : 0; };
+
+function weekChart(days) {
+  const max = Math.max(30, ...days.map((d) => d.xp)), W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  return `<div class="wk">${days.map((d, i) => { const dt = new Date(d.day + 'T12:00:00'); return `<div class="wkc${i === days.length - 1 ? ' today' : ''}" title="${d.xp} XP · ${d.levels} levels · ${Math.round(d.secs / 60)} min"><span class="wkv">${d.xp || ''}</span><div class="wkb"><i style="height:${(d.xp / max) * 100}%"></i></div><small>${W[dt.getDay()]}</small></div>`; }).join('')}</div>`;
+}
 
 function home() {
   const st = store.get(), nx = nextLevel(), due = dueCount(), L = levelInfo(st.xp), tx = todayXP(st);
-  const name = getProfile().name || 'Player', open = unlockedWorlds();
+  const name = getProfile().name || 'Explorer', open = unlockedWorlds();
   const lv = Object.values(st.levels), done = lv.filter((l) => l.done).length, perfect = lv.filter((l) => l.stars >= 3).length;
   const m = Object.values(st.mastery).reduce((a, x) => [a[0] + x.right, a[1] + x.total], [0, 0]);
   const weak = open.filter((w) => store.mastery(w.id) !== null).sort((x, y) => store.mastery(x.id) - store.mastery(y.id))[0];
   const ms = missions(st, { due, weakest: weak && store.mastery(weak.id) < 0.8 ? weak : null, lab: course.id === 'coe281', now: Date.now() });
-  const bd = badges(st, courses.flatMap((c) => c.worlds)).sort((x, y) => y.got - x.got).slice(0, 6);
-  const NAV = [['#/', '🏠', 'Dashboard'], ['#/map', '🗺️', 'Adventure map'], ['#/cards', '🃏', 'Flashcards'], ['#/arena', '⚔️', 'Duel arena'], ...(isConfigured() ? [['#/board', '🏆', 'Leaderboard']] : []), ...(course.id === 'coe281' ? [['#/lab', '🧪', 'C Lab']] : []), ['#/courses', '📚', 'Subjects']];
-  root.innerHTML = `<div class="dash">
-  <aside class="dside">
-    <div class="dbrand"><b>∂y</b>Quest</div>
-    <nav class="dnav">${NAV.map(([h, i, t, anchor], k) => `<a href="${h}"${anchor ? ` data-anchor="${anchor}"` : ''}${k ? '' : ' aria-current="page"'}><span class="di">${i}</span><span class="dt">${t}</span></a>`).join('')}</nav>
-    <div class="dme"><div class="dav">${KID}</div><div><b>${esc(name)}</b><small>Level ${L.level} · ${course.code}</small></div></div>
-  </aside>
-  <div class="dmain">
-    <header class="dhead"><h1>Dashboard</h1>
-      <span class="dpill dxp" title="Experience points">⚡ ${st.xp.toLocaleString()}</span>
-      <span class="dpill dst" title="Daily streak">🔥 ${st.streak.count}</span>
-      <button class="icon-btn mute" title="Sound">${isMuted() ? '🔇' : '🔊'}</button>
-      <a class="dav dhide" href="#/arena" title="Player card">${KID}</a></header>
-    <main class="dbody">
-      <section class="dhero">${STARS}${KID}
-        <div class="dhtext"><a class="dcourse" href="#/courses" title="Change subject">${course.code} · ${course.title} ▾</a>
-          <h2>Welcome back, ${esc(name)}!</h2><p>${course.tagline}</p>
-          <div class="dchips"><span>Level ${L.level}</span><span>🔥 ${st.streak.count}-day streak</span><span>⚡ ${st.xp.toLocaleString()} XP</span></div>
-          ${nx ? `<a class="btn dgo" href="#/play/${nx.l.id}">▶ ${st.xp ? 'Continue' : 'Start'}: ${nx.l.title}</a><div class="dnext">${nx.w.icon} ${nx.w.name} · ${TYPE_NAME[nx.l.type]}</div>` : '<p>🎉 All available worlds cleared!</p>'}</div>
-        <div class="dglass-col">
-          <div class="dglass"><b>Level ${L.level} → ${L.level + 1}</b>${bar(L.frac)}<small>${L.into} / ${L.need} XP</small></div>
-          <div class="dglass"><b>Daily goal</b>${bar(tx / DAILY_GOAL)}<small>${Math.min(tx, DAILY_GOAL)} of ${DAILY_GOAL} XP today</small></div></div>
-      </section>
-      <section class="dstats">
-        ${[['⭐', st.xp.toLocaleString(), 'Total XP', '#fff4dc'], ['📘', done, 'Levels done', '#e6efff'], ['🎯', perfect, 'Perfect scores', '#e8fbef'], ['📈', m[1] ? Math.round((m[0] / m[1]) * 100) + '%' : '—', 'First-try accuracy', '#fde8f3']].map(([i, v, l, bg]) => `<div class="dcard dstat"><div class="dic" style="background:${bg}">${i}</div><div><b>${v}</b><span>${l}</span></div></div>`).join('')}
-      </section>
-      <div class="dgrid">
-        <div class="dcol">
-          <section class="dcard"><h3>Today's missions</h3><div class="dms">${ms.map((x) => `<div class="dmission${x.done ? ' done' : ''}"><div class="dic">${x.done ? '✅' : x.icon}</div><div><b>${x.title}</b><p>${x.desc}</p>${bar(x.have / x.need, x.done ? '#22c55e' : null)}<div class="dmeta"><span>${x.done ? 'Completed' : `${x.have} / ${x.need}`}</span><span class="dxpl">+${x.xp} XP</span></div></div>${x.done ? '<span class="dgo2 ok">Done</span>' : `<a class="dgo2" href="${x.href}">${x.act}</a>`}</div>`).join('')}</div></section>
-          <section class="dcard"><h3>📡 Exam radar <small>accuracy per world, weakest first</small></h3>
-            <div class="rbars">${course.worlds.filter((w) => !w.comingSoon).map((w) => { const v = store.mastery(w.id); return `<div class="rb"><span>${w.icon}</span><div class="rtrack"><div style="width:${v === null ? 0 : v * 100}%;background:${v === null ? 'transparent' : v < 0.6 ? '#f87171' : v < 0.8 ? '#fbbf24' : '#34d399'}"></div></div><small>${v === null ? '—' : Math.round(v * 100) + '%'}</small></div>`; }).join('')}</div></section>
-        </div>
-        <div class="dcol">
-          <section class="dcard"><h3>Top learners ${isConfigured() ? '<a href="#/board">Leaderboard</a>' : ''}</h3><div class="dlb">${isConfigured() ? '<p class="muted small">Loading…</p>' : '<p class="muted small">Duel classmates and climb the class leaderboard.</p><a class="btn" href="#/arena">Set up your player card</a>'}</div></section>
-          <section class="dcard"><h3>Badges</h3><div class="dbadges">${bd.map((b) => { const [bg, c] = RAR[b.rarity]; return `<div class="dbadge${b.got ? '' : ' locked'}" title="${b.desc}"><div class="dic" style="background:${bg}">${b.icon}</div><b>${b.title}</b><small>${b.got ? b.desc : `${b.have} / ${b.need}`}</small><span class="drar" style="background:${bg};color:${c}">${b.rarity}</span></div>`; }).join('')}</div></section>
-        </div>
+  const allB = badges(st, courses.flatMap((c) => c.worlds)), got = allB.filter((b) => b.got), soon = allB.filter((b) => !b.got).sort((x, y) => y.have / y.need - x.have / x.need);
+  const wk = store.week(7), wkXP = wk.reduce((a, d) => a + d.xp, 0), wkMin = Math.round(wk.reduce((a, d) => a + d.secs, 0) / 60), activeDays = wk.filter((d) => d.xp).length;
+  const streakRisk = st.streak.count > 0 && st.streak.last !== new Date().toISOString().slice(0, 10);
+  const reminders = [due ? `<a href="#/cards">${icon('cards')}<span><b>${due} flashcard${due > 1 ? 's' : ''} due</b> Review now so they stick.</span></a>` : '', streakRisk ? `<a href="${nx ? `#/play/${nx.l.id}` : '#/'}">${icon('flame')}<span><b>Keep your ${st.streak.count}-day streak</b> Earn some XP today.</span></a>` : ''].filter(Boolean).join('');
+  root.innerHTML = `${topbar(null, 'Dashboard')}<div class="dash"><main class="dbody">
+    <section class="dhero2">${landscape(course.id, 'dh-art')}
+      <div class="dh-in">
+        <div class="dh-left"><a class="dcourse" href="#/courses">${esc(course.code)} · ${esc(course.title)} ${icon('back', 'rot')}</a>
+          <h2>${greet()}, ${esc(name)}.</h2><p>${esc(course.tagline)}</p>
+          ${nx ? `<div class="dcont"><small>Continue learning</small><b>${esc(nx.l.title)}</b><span>World ${nx.w.num} · ${esc(nx.w.name)} · ${TYPE_NAME[nx.l.type]}</span>
+            <div class="dbtns"><a class="btn primary" href="#/play/${nx.l.id}">${icon('play')} ${st.xp ? 'Continue' : 'Start'}</a><a class="btn glass" href="#/map">${icon('map')} Open map</a></div></div>` : `<div class="dcont"><b>Every available world is cleared.</b><div class="dbtns"><a class="btn glass" href="#/map">${icon('map')} Explore the map</a></div></div>`}</div>
+        <div class="dh-right">
+          <div class="dlvl"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="rt"/><circle cx="40" cy="40" r="34" class="rf" style="stroke-dasharray:${(L.frac * 213.6).toFixed(1)} 213.6"/></svg><div><b>${L.level}</b><small>level</small></div></div>
+          <div class="dmeters"><div><span>To level ${L.level + 1}</span>${bar(L.frac)}<small>${L.into} / ${L.need} XP</small></div>
+          <div><span>Daily goal</span>${bar(tx / DAILY_GOAL, '#10b981')}<small>${Math.min(tx, DAILY_GOAL)} / ${DAILY_GOAL} XP today</small></div></div></div>
+      </div></section>
+    ${reminders ? `<section class="drem">${reminders}</section>` : ''}
+    <section class="dstats">
+      ${[['bolt', st.xp.toLocaleString(), 'Total XP'], ['flame', `${st.streak.count} day${st.streak.count === 1 ? '' : 's'}`, 'Current streak'], ['check', done, 'Levels completed'], ['target', m[1] ? Math.round((m[0] / m[1]) * 100) + '%' : '—', 'First-try accuracy']].map(([i, v, l]) => `<div class="dcard dstat"><div class="dic">${icon(i)}</div><div><b>${v}</b><span>${l}</span></div></div>`).join('')}
+    </section>
+    <div class="dgrid">
+      <div class="dcol">
+        <section class="dcard"><h3>Study activity <small>last 7 days · ${wkXP} XP · ${wkMin} min · ${activeDays}/7 active days</small></h3>${weekChart(wk)}</section>
+        <section class="dcard"><h3>Today's missions</h3><div class="dms">${ms.map((x) => `<div class="dmission${x.done ? ' done' : ''}"><div class="dic">${icon(x.done ? 'check' : x.icon)}</div><div><b>${x.title}</b><p>${x.desc}</p>${bar(x.have / x.need, x.done ? '#10b981' : null)}<div class="dmeta"><span>${x.done ? 'Completed' : `${x.have} / ${x.need}`}</span><span class="dxpl">+${x.xp} XP</span></div></div>${x.done ? '<span class="dgo2 ok">Done</span>' : `<a class="dgo2" href="${x.href}">${x.act}</a>`}</div>`).join('')}</div></section>
+        <section class="dcard"><h3>Exam radar <small>first-try accuracy per world</small></h3>
+          <div class="rbars">${course.worlds.filter((w) => !w.comingSoon).map((w) => { const v = store.mastery(w.id); return `<div class="rb"><span>${w.icon}</span><div class="rtrack"><div style="width:${v === null ? 0 : v * 100}%;background:${v === null ? 'transparent' : v < 0.6 ? '#d64545' : v < 0.8 ? '#e9b949' : '#10b981'}"></div></div><small>${v === null ? '—' : Math.round(v * 100) + '%'}</small></div>`; }).join('')}</div>
+          ${weak ? `<a class="dlink" href="${weak.drills?.length ? `#/drill/${weak.id}` : `#/w/${weak.id}`}">Recommended: practise ${esc(weak.name)} ${icon('play')}</a>` : ''}</section>
       </div>
-      <section id="map"><h3 class="dsec">My worlds <a href="#/courses">All subjects (${courses.length})</a></h3>
-      <a class="dmapcta" href="#/map"><span>🏝️</span><div><b>Explore the ${course.code} adventure map</b><small>Fly over the floating islands: every world, your stars and what to do next.</small></div><em>Open map ▶</em></a>
+      <div class="dcol">
+        <section class="dcard"><h3>Your courses <a href="#/courses">All courses</a></h3><div class="dcourses">${courses.map((c) => { const p = coursePct(c); return `<a class="dcrs${c === course ? ' on' : ''}" href="#/course/${c.id}" style="--cc:${c.color}"><span class="dcode">${esc(c.code)}</span><span class="dct"><b>${esc(c.title)}</b>${bar(p, c.color)}<small>${Math.round(p * 100)}% · ${courseXP(c)} XP</small></span></a>`; }).join('')}</div></section>
+        <section class="dcard"><h3>Top learners ${isConfigured() ? '<a href="#/board">Leaderboard</a>' : ''}</h3><div class="dlb">${isConfigured() ? '<p class="muted small">Loading…</p>' : `<p class="muted small">Duel classmates and climb the class leaderboard.</p><a class="btn" href="#/arena">${icon('user')} Set up your player card</a>`}</div></section>
+        <section class="dcard"><h3>Achievements <small>${got.length} of ${allB.length}</small></h3><div class="dbadges">${[...got.slice(-2), ...soon].slice(0, 4).map((b) => { const [bg, c] = RAR[b.rarity]; return `<div class="dbadge${b.got ? '' : ' locked'}" title="${b.desc}"><div class="dic" style="background:${bg};color:${c}">${icon(b.icon)}</div><b>${b.title}</b><small>${b.got ? b.desc : `${b.have} / ${b.need}`}</small><span class="drar" style="background:${bg};color:${c}">${b.rarity}</span></div>`; }).join('')}</div></section>
+      </div>
+    </div>
+    <section id="map"><h3 class="dsec">Worlds in ${esc(course.code)} <a href="#/map">Open adventure map</a></h3>
+      <a class="dmapcta" href="#/map">${landscape(course.id, 'dm-art')}<div><b>Explore the ${esc(course.code)} archipelago</b><small>Every world as a place on the map, with your stars and what to do next.</small></div><em>${icon('map')} Open map</em></a>
       <details class="dlist"><summary>List view</summary><div class="map">${course.worlds.map((w) => {
         const op = worldUnlocked(w), max = w.levels.length * 3, sr = worldStars(w), dn = worldDone(w);
         return `<a class="world ${op ? '' : 'locked'} ${dn ? 'done' : ''}" ${op ? `href="#/w/${w.id}"` : ''} style="--wc:${w.color}">
-          <div class="wicon">${op || dn ? w.icon : '🔒'}</div>
-          <div class="winfo"><div class="wnum">World ${w.num}${dn ? ' · ✅ cleared' : ''}</div><b>${w.name}</b><span>${w.blurb}</span>
+          <div class="wicon">${op || dn ? w.icon : icon('lock')}</div>
+          <div class="winfo"><div class="wnum">World ${w.num}${dn ? ' · cleared' : ''}</div><b>${w.name}</b><span>${w.blurb}</span>
           ${w.comingSoon ? '<em class="soon">Coming soon</em>' : `<div class="wprog"><div style="width:${max ? (sr / max) * 100 : 0}%"></div></div><small>★ ${sr}/${max}</small>`}</div></a>`;
       }).join('')}</div></details></section>
-      <footer class="foot">Built for KNUST students · content follows the ${course.code} lecture slides (${course.lecturer}) · <button class="linkish reset">Reset progress</button></footer>
-    </main>
-  </div></div>`;
+    <footer class="foot">Built for KNUST students · content follows the ${course.code} lecture slides (${course.lecturer}) · <button class="linkish reset">Reset progress</button></footer>
+  </main></div>`;
   bindTop();
   root.querySelector('.reset').onclick = () => { if (confirm('Erase all progress, XP and flashcard history?')) { store.reset(); home(); } };
-  root.querySelectorAll('[data-anchor]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); document.getElementById(a.dataset.anchor).scrollIntoView({ behavior: 'smooth' }); }; });
   if (isConfigured()) {
     const box = root.querySelector('.dlb');
     leaderboard(getProfile().cls, 50).then((rows) => {
       if (!box.isConnected) return;
       if (!rows.length) { box.innerHTML = '<p class="muted small">Nobody here yet. Save your player card in the Duel Arena.</p>'; return; }
-      const top = [rows[1], rows[0], rows[2]].map((r, i) => (r ? `<div><div class="dav">${KID}</div><div class="dn">${esc(r.name)}</div><div class="ds">${r.xp} XP</div><div class="dstep" style="height:${[90, 130, 64][i]}px">${[2, 1, 3][i]}</div></div>` : '<div></div>')).join('');
+      const ini = (n) => esc((n || '?').trim()[0]?.toUpperCase() || '?');
+      const top = [rows[1], rows[0], rows[2]].map((r, i) => (r ? `<div><span class="sav">${ini(r.name)}</span><div class="dn">${esc(r.name)}</div><div class="ds">${r.xp} XP</div><div class="dstep" style="height:${[70, 100, 52][i]}px">${[2, 1, 3][i]}</div></div>` : '<div></div>')).join('');
       const k = rows.findIndex((r) => r.me);
-      box.innerHTML = `<div class="dpod">${top}</div>${k >= 0 ? `<div class="drank"><b>#${k + 1}</b><div><strong>You</strong><div class="muted small">${rows[k].xp} XP${k ? ` · ${rows[k - 1].xp - rows[k].xp} behind #${k}` : ' · top of the class!'}</div></div></div>` : ''}`;
-    }).catch(() => { if (box.isConnected) box.innerHTML = '<p class="muted small">Leaderboard is offline right now.</p>'; });
+      box.innerHTML = `<div class="dpod">${top}</div>${k >= 0 ? `<div class="drank"><b>#${k + 1}</b><div><strong>You</strong><div class="muted small">${rows[k].xp} XP${k ? ` · ${rows[k - 1].xp - rows[k].xp} behind #${k}` : ' · top of the class'}</div></div></div>` : ''}`;
+    }).catch(() => { if (box.isConnected) box.innerHTML = '<p class="muted small">The leaderboard is offline right now.</p>'; });
   }
 }
 
 // ---- subject chooser ----
 function chooser() {
-  root.innerHTML = `
-    ${topbar('#/')}
-    <section class="hero"><h1>Choose a subject</h1><p class="muted">Your XP, streak and duels are shared across subjects.</p></section>
-    <section class="chooser">
-      ${courses.map((c) => {
-        const levels = c.worlds.flatMap((w) => w.levels), done = levels.filter((l) => store.level(l.id)?.done).length;
-        return `<a class="course-card ${c === course ? 'on' : ''}" href="#/course/${c.id}" style="--cc:${c.color}">
-          <div class="cbig">${c.icon}</div>
-          <div><b>${c.code} · ${c.title}</b><span>${c.lecturer} · ${c.worlds.length} world${c.worlds.length > 1 ? 's' : ''} · ${done}/${levels.length} levels done</span>${c === course ? '<span>▶ playing now</span>' : ''}</div></a>`;
-      }).join('')}
-    </section>`;
+  root.innerHTML = `${topbar('#/', 'Courses')}
+    <section class="chead"><h2>Choose your destination</h2><p class="muted">Each course is its own archipelago. XP, streaks and duels are shared across all of them.</p></section>
+    <section class="cgrid">${courses.map((c) => {
+      const levels = c.worlds.flatMap((w) => w.levels), done = levels.filter((l) => store.level(l.id)?.done).length, p = levels.length ? done / levels.length : 0;
+      return `<article class="ccard${c === course ? ' on' : ''}" style="--cc:${c.color}">${landscape(c.id, 'cc-art')}
+        <div class="cc-body"><span class="dcode">${esc(c.code)}</span><h3>${esc(c.title)}</h3><p>${esc(c.tagline)}</p>
+          <div class="cc-meta"><span>${icon('map')} ${c.worlds.length} worlds</span><span>${icon('check')} ${done}/${levels.length} levels</span><span>${icon('bolt')} ${courseXP(c)} XP</span></div>
+          <div class="dbar"><i style="width:${p * 100}%;background:${c.color}"></i></div><small class="muted">${Math.round(p * 100)}% complete · ${esc(c.lecturer)}</small>
+          <div class="cc-btns"><a class="btn primary" href="#/course/${c.id}">${icon('play')} ${done ? 'Continue' : 'Start'}</a><a class="btn ghost" href="#/map/${c.id}">${icon('map')} Map</a></div></div></article>`;
+    }).join('')}</section>`;
   bindTop();
 }
 
@@ -195,7 +207,7 @@ function chooser() {
 function worldScreen(w) {
   if (!w || !worldUnlocked(w)) return go('#/');
   root.innerHTML = `
-    ${topbar('#/')}
+    ${topbar('#/map', `${course.code} · World ${w.num}`)}
     <section class="whead" style="--wc:${w.color}">
       <div class="wbig">${w.icon}</div>
       <div><div class="wnum">World ${w.num}</div><h1>${w.name}</h1><p>${rich(w.blurb)}</p><div class="src">📑 ${w.source}</div></div>
@@ -213,5 +225,5 @@ function worldScreen(w) {
   bindTop();
 }
 
-if (new URLSearchParams(location.search).has('selftest')) import('./selftest.js').then((m) => m.selftest());
+if (new URLSearchParams(location.search).has('selftest')) import('./selftest.js').then((m) => m.selftest({ route }));
 else route();

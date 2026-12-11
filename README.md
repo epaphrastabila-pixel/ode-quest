@@ -1,4 +1,4 @@
-# ODE Quest: KNUST course games (MATH 251 Differential Equations · COE 253 Discrete Structures · COE 281 C Programming)
+# ODE Quest: KNUST course games (MATH 251 Differential Equations · COE 253 Discrete Structures · COE 281 C Programming · EE 271 Semiconductor Devices)
 
 **▶ Play now:** https://epaphrastabila-pixel.github.io/ode-quest/ (works on any phone or PC browser; *Add to Home screen* installs it and it then works offline)
 
@@ -9,10 +9,15 @@ A learning game for KNUST courses. It follows the course slides topic by topic, 
 | **MATH 251** Differential Equations (Dr F. A. Wireko) | 11 worlds, one per lecture |
 | **COE 253** Discrete Structures (Dr P. A. Kwabi) | 1 Logic · 2 Equivalence & arguments · 3 Quantifiers · 4 Proof methods · 5 Sets · 6 Relations · 7 Functions · 8 Sequences, sums & induction · 9 Big-O (bonus) |
 | **COE 281** C Programming (Dr (Mrs) T-S.M.A. Adjaidoo) | 1 Intro to programming · 2 C basics · 3 Variables & types · 4 Operators · 5 Input/output · 6 Decisions · 7 Loops · 8 Functions (Lab 6 ATM) · 9 Arrays · 10 Pointers · 11 Strings |
+| **EE 271** Semiconductor Devices (Prof. B. Kommey) | 1 Intro to semiconductors · 2 Physics (drift, diffusion, PN junction) · 3 Diode circuits (+ LED breadboard lab) · 4 BJTs (+ transistor-switch lab) · 5 BJT amplifiers · 6 JFET · 7 MOSFET · 8 Op-amps · 9 Two-terminal devices · 10 PNPN devices |
 
 **Write real C in the browser.** COE 281 has a built-in C runner (`js/engine/c.js`, checked against gcc in the tests): every lesson example has ▶ Try it, programs pause for `scanf` input, 👣 Step through explains each line and shows the variables, and beginner mistakes get plain-English errors (missing `;`, `&` in scanf, out-of-bounds, NULL…). Each lecture ends with a 🛠️ project the student writes and runs; it is checked against fixed and random hidden tests. A free 🧪 C Lab is on the course home.
 
 **Learn the method, not the answer.** COE 253 worlds have a 🎲 *Practice drill*: every question is generated fresh (random truth tables, sets, relations, functions, sequences…), and the answers are computed by `js/engine/discrete.js`, never typed in. Every past-paper question (mid-sem 2024/25) has a step-by-step level, each topic has a “how to attack any question like this” recipe and memory hooks, and slide slips are pointed out gently where they would mislead.
+
+**Build real circuits.** The 🔌 Electronics Lab (`#/elab`) is a breadboard simulator: tap holes to place wires, resistors, LEDs, diodes, switches, a potentiometer, an NPN transistor and a voltmeter. Every change is solved by `js/engine/circuit.js` (modified nodal analysis with Newton–Raphson; tested against hand calculations), so LEDs glow with their real current, the probe reads node voltages, problems (shorts, burnt LEDs, reversed parts) are explained, and a schematic is drawn from the board. EE 271 lessons use the same board for graded lab steps; drills use `js/engine/semi.js` for fresh numbers every time.
+
+**Around the game:** a dashboard with real study activity, missions, reminders and achievements; a real-time 3D adventure map (Three.js, vendored, loaded only on the map, with a 2D fallback and a *Lite map* setting); world screens as quest paths with guide characters whose dialogue comes from the lessons; a three-column lesson workspace with an offline study helper (hints, formulas, tips: not AI); RPG boss battles (Knight, Mage or Archer; 50/50, +15 s and hint lifelines); a results screen with new achievements and unlocks; a 🔬 Simulation Lab (`#/simlab`) with every model from the courses; and the 🧪 C Lab as a small IDE (editor, console, debugger, problems).
 
 ## Play
     ./play.sh          # starts a local server on port 8251 and opens the browser
@@ -32,11 +37,16 @@ Open `index.html?selftest` in a browser to watch the same playthrough (your save
 ## Layout
 - `js/content/index.js`: the list of courses. `js/content/worldN.js` (MATH 251) and `js/content/coe253/dN.js` (COE 253): all content as data. `coe253/gens.js`: question generators. A new course = a new folder + one entry in `index.js`.
 - `js/engine/`: `discrete.js` (logic formulas, sets, relations, functions: random generation + exact checking), `expr.js` (answer checker), `tex.js` (math renderer), `plot.js` (graphs, slope fields), `store.js` (XP, streaks, SM-2 flashcards), `sfx.js`
-- `js/modes/`: `runner.js` (levels and boss battles), `steps.js` (step types: learn, mcq, input, mn, sort, fit, sim, lab, order, tt (truth table), gen (generated)), `flashcards.js`
+- `js/modes/`: `runner.js` (lesson workspace, boss arena, results), `steps.js` (step types: learn, mcq, input, mn, sort, fit, sim, lab, order, tt (truth table), code, predict, circuit, gen (generated)), `flashcards.js`, `map.js` + `map3d.js` (adventure map), `breadboard.js`, `simlab.js`, `code.js` (C playground)
+- `js/engine/circuit.js` (DC circuit solver), `semi.js` (semiconductor formulas), `c.js` (C interpreter)
+- `js/content/maps.js`: map islands per course. `js/ui/`: `icons.js`, `art.js` (course landscapes), `characters.js` (guides)
+- `js/vendor/three.module.min.js` (three.js r160, MIT) and `fonts/` (Inter, OFL)
 
 ## Roadmap
 1. ✅ All 11 worlds (every lecture in sources/): basics, IVP/BVP, forms, substitutions, integrating factor/Bernoulli, exact, applications (RLC, cooling), 2nd-order homogeneous, undetermined coefficients / Wronskian / variation of parameters, systems & eigenvalues, non-homogeneous systems + a whole-course final boss
 2. ✅ COE 253 Discrete Structures: all slides (logic, sets, relations, functions, sequences, induction, asymptotics) + the 2024/25 mid-sem paper
 3. ✅ Online: Duel Arena (1v1 vs classmates, + offline Ghost practice) and class leaderboard on Supabase. Setup: see `supabase/README.md`
 4. MATH 251 PASCO-style bosses (needs OCR of the scanned past questions: install tesseract when the connection allows)
-5. Packaging: Electron (Linux AppImage, Windows .exe) + Capacitor (Android APK): needs a faster connection
+5. ✅ EE 271 Semiconductor Devices from the 2026 slides + Electronics Lab; ODE Quest 2.0 redesign (3D map, workspace, boss arena)
+6. AI tutor (stub in `js/net/tutor.js`, needs a server-side key)
+7. Packaging: Electron (Linux AppImage, Windows .exe) + Capacitor (Android APK): needs a faster connection

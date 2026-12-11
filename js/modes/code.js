@@ -100,10 +100,15 @@ export function issuesHtml(res, { onlyBugs = false } = {}) {
 const markLines = (res) => { const m = {}; for (const w of res.warnings || []) if (w.line) m[w.line] = w.level === 'bug' ? 'lbug' : 'lwarn'; if (res.error?.line) m[res.error.line] = 'lerr'; return m; };
 
 // ---------------------------------------------------------------- playground (editor + console + stepper)
-export function playground(initial, { id, onChange, title, compact = false } = {}) {
+export function playground(initial, { id, onChange, title, compact = false, ide = false } = {}) {
   const key = id ? `odequest.code.${id}` : null;
   let saved = null; try { saved = key && localStorage.getItem(key); } catch { /* private mode */ }
-  const el = h(`<div class="cpg${compact ? ' compact' : ''}">
+  const el = h(ide ? `<div class="cpg ide">
+      <div class="cpgL">${title ? `<div class="cpgt">${esc(title)}<small>Ctrl+Enter runs</small></div>` : ''}<div class="cpged"></div>
+        <div class="cpgbar"><button type="button" class="btn primary run">▶ Run</button><button type="button" class="btn ghost step" title="Run one line at a time and see every variable">Step through</button><span class="grow"></span><button type="button" class="btn ghost reset" title="Put back the starting code">⟲ Reset</button></div></div>
+      <div class="cpgR"><div class="ptabs" role="tablist"><button role="tab" data-p="term" class="on">Console</button><button role="tab" data-p="stepper">Debugger</button><button role="tab" data-p="cpgiss">Problems <b class="pcount" hidden></b></button></div>
+        <div class="ppanes"><div class="term"><div class="thead">Console</div><pre class="tout"><span class="muted">Press ▶ Run. If the program reads input, type it here when asked.</span></pre></div><div class="stepper" hidden><p class="small muted">Press “Step through” to run your program one line at a time, with every variable shown.</p></div><div class="cpgiss" hidden></div></div></div>
+    </div>` : `<div class="cpg${compact ? ' compact' : ''}">
       ${title ? `<div class="cpgt">${esc(title)}</div>` : ''}
       <div class="cpged"></div>
       <div class="cpgbar">
@@ -120,12 +125,20 @@ export function playground(initial, { id, onChange, title, compact = false } = {
   el.querySelector('.cpged').appendChild(ed.el);
   const term = el.querySelector('.term'), iss = el.querySelector('.cpgiss'), stepper = el.querySelector('.stepper');
   let session = null;
+  const tab = (name) => { if (!ide) return; el.querySelectorAll('.ptabs [data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === name)); for (const k of ['term', 'stepper', 'cpgiss']) el.querySelector(`.ppanes > .${k}`).hidden = k !== name; };
+  if (ide) {
+    el.querySelectorAll('.ptabs [data-p]').forEach((b) => { b.onclick = () => tab(b.dataset.p); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); el.querySelector('.run').click(); } });
+  }
   iss.addEventListener('click', (e) => { const d = e.target.closest('[data-line]'); if (d && +d.dataset.line) ed.goLine(+d.dataset.line); });
-  el.querySelector('.reset').onclick = () => { if (ed.value === initial || confirm('Put back the starting code? Your changes will be lost.')) { ed.value = initial; term.hidden = true; iss.innerHTML = ''; stepper.hidden = true; } };
+  el.querySelector('.reset').onclick = () => { if (ed.value === initial || confirm('Put back the starting code? Your changes will be lost.')) { ed.value = initial; iss.innerHTML = ''; if (ide) tab('term'); else { term.hidden = true; stepper.hidden = true; } } };
 
-  function showIssues(res) { iss.innerHTML = issuesHtml(res); ed.mark(markLines(res)); }
+  function showIssues(res) {
+    iss.innerHTML = issuesHtml(res); ed.mark(markLines(res));
+    if (ide) { const n = iss.querySelectorAll('.iss').length, c = el.querySelector('.pcount'); c.hidden = !n; c.textContent = n; if (!iss.innerHTML.trim()) iss.innerHTML = '<p class="small muted">No problems found.</p>'; }
+  }
   function renderTerm(res, stdin) {
-    term.hidden = false; stepper.hidden = true;
+    term.hidden = false; stepper.hidden = true; tab('term');
     let html = '', last = 0;
     for (const e of res.echo) { html += esc(res.out.slice(last, e.at)) + `<span class="tin">${esc(e.text)}</span>\n`; last = e.at; }
     html += esc(res.out.slice(last));
@@ -154,7 +167,7 @@ export function playground(initial, { id, onChange, title, compact = false } = {
     const usesInput = /\b(scanf|getchar|gets|fgets)\s*\(/.test(ed.value);
     const stdin = session?.stdin || '';
     if (usesInput && !stdin) {
-      stepper.hidden = false; term.hidden = true;
+      stepper.hidden = false; term.hidden = true; tab('stepper');
       stepper.innerHTML = `<div class="stin"><b>This program reads input.</b> Type what the user would type (one value per line), then press Start.<textarea class="stinput" rows="3" placeholder="e.g.&#10;5&#10;7"></textarea><button type="button" class="btn primary stgo">Start stepping</button></div>`;
       stepper.querySelector('.stgo').onclick = () => startStep(stepper.querySelector('.stinput').value.replace(/\n?$/, '\n'));
       stepper.querySelector('.stinput').focus();
@@ -165,8 +178,8 @@ export function playground(initial, { id, onChange, title, compact = false } = {
   function startStep(stdin) {
     const res = run(ed.value, { stdin, trace: true, now: session?.now ?? 0 });
     showIssues(res);
-    if (res.error?.kind === 'compile') { stepper.hidden = true; term.hidden = true; return; }
-    term.hidden = true; stepper.hidden = false;
+    if (res.error?.kind === 'compile') { if (ide) tab('cpgiss'); else { stepper.hidden = true; term.hidden = true; } return; }
+    term.hidden = true; stepper.hidden = false; tab('stepper');
     stepView(stepper, ed.value, res);
   }
   return { el, editor: ed, get code() { return ed.value; }, set code(v) { ed.value = v; }, runNow: () => el.querySelector('.run').click() };

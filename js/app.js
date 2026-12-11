@@ -12,6 +12,7 @@ import { badges, missions, DAILY_GOAL } from './engine/badges.js';
 import { icon, installIcons } from './ui/icons.js';
 import { landscape } from './ui/art.js';
 import { createBoard } from './modes/breadboard.js';
+import { runSimLab } from './modes/simlab.js';
 import { portrait, dialogue, GUIDE_BY_COURSE, character } from './ui/characters.js';
 import { resolveMap } from './content/maps.js';
 installIcons();
@@ -70,6 +71,10 @@ function route() {
   if (page === 'board') return runBoard(root, chrome);
   if (page === 'lab') return labScreen();
   if (page === 'elab') return elabScreen();
+  if (page === 'simlab') {
+    const anyOpen = (w) => { const c = courses.find((x) => x.worlds.includes(w)); return !w.comingSoon && (PREVIEW || w.num === 1 || worldDone(c.worlds[w.num - 2])); };
+    return runSimLab(root, { courses, header: () => topbar('#/', 'Simulation Lab'), bindTop, levelOpen: (w, l) => { const i = w.levels.indexOf(l); return anyOpen(w) && (PREVIEW || i === 0 || !!store.level(w.levels[i - 1].id)?.done); } });
+  }
   if (page === 'map') { if (arg) setCourse(arg); return runMap(root, { course, allWorlds: courses.flatMap((c) => c.worlds), worldUnlocked, worldDone, worldStars, header: (b) => topbar(b, 'Adventure map'), bindTop, go }); }
   if (page === 'cards') { const one = arg && courses.flatMap((c) => c.worlds).find((w) => w.id === arg && worldUnlocked(w)); return runFlashcards(root, one ? [one] : unlockedWorlds(), { onExit: () => go(one ? `#/w/${one.id}` : '#/'), cram: !!one }); }
   home();
@@ -103,12 +108,15 @@ function elabScreen() {
 }
 
 function labScreen() {
-  root.innerHTML = `${topbar('#/', 'C Lab')}<main class="wrap"><h2>C Lab</h2><p class="muted small">Your own C playground. It runs offline and saves your code on this device. ▶ Run asks for input when your program uses scanf; 👣 Step through explains every line.</p>
-    <div class="labex">${Object.keys(LAB_EXAMPLES).map((k) => `<button type="button" class="btn ghost" data-k="${esc(k)}">${esc(k)}</button>`).join(' ')}</div><div class="labpg"></div></main>`;
+  root.innerHTML = `${topbar('#/', 'C Lab')}<section class="clab">
+    <div class="clhead"><div><h2>C Lab</h2><p class="muted small">Your own C workspace. It runs offline and saves your code on this device. Run asks for input when your program uses scanf; Step through shows every line and variable.</p></div>
+      <label class="clex">Examples <select><option value="">Choose an example…</option>${Object.keys(LAB_EXAMPLES).map((k) => `<option>${esc(k)}</option>`).join('')}</select></label></div>
+    <div class="labpg"></div></section>`;
   bindTop();
-  const pg = playground(LAB_EXAMPLES.Hello, { id: 'lab', title: 'Scratchpad' });
+  const pg = playground(LAB_EXAMPLES.Hello, { id: 'lab', title: 'main.c', ide: true });
   root.querySelector('.labpg').appendChild(pg.el);
-  root.querySelectorAll('.labex button').forEach((b) => { b.onclick = () => { if (pg.code.trim() === '' || confirm('Replace your code with this example?')) pg.code = LAB_EXAMPLES[b.dataset.k]; }; });
+  const sel = root.querySelector('.clex select');
+  sel.onchange = () => { const k = sel.value; if (k && (pg.code.trim() === '' || confirm('Replace your code with this example?'))) pg.code = LAB_EXAMPLES[k]; sel.value = ''; };
 }
 
 // ---- shared shell: sidebar (bottom bar on phones) + top bar. Screens just put their content after it.

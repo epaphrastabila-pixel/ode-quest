@@ -1055,7 +1055,7 @@ a.rr:hover, .rr:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 2
 .sndpop .sw { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; } .sndpop .sw input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--violet); flex: none; }
 .sndpop .sw small { display: block; color: var(--muted); font-size: 12px; } .sndpop .sw.sm { font-size: 14px; }
 .sndpop .sv { display: grid; gap: 4px; font-size: 14px; } .sndpop .sv span { display: flex; justify-content: space-between; } .sndpop .sv input { accent-color: var(--violet); width: 100%; }
-.sndpop.off .sv, .sndpop.off .sw.sm { opacity: .45; pointer-events: none; }
+.sndpop.off .sv:not(.amb), .sndpop.off .sw.sm:not(.ambsw) { opacity: .45; pointer-events: none; } .sndpop.ambOff .sv.amb { opacity: .45; pointer-events: none; } .sndpop hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; width: 100%; }
 .sndpop .btn { padding: 9px 14px; font-size: 14px; display: inline-flex; gap: 6px; align-items: center; justify-content: center; } .sndpop .btn svg { width: 16px; height: 16px; }
 .static .cpn *, .static .streak * { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .cpn *, .streak *, .sndpop { animation: none !important; } }
@@ -1203,3 +1203,73 @@ a.rr:hover, .rr:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 2
 @media (prefers-reduced-motion: reduce) { .chest *, .wr-badge *, .qcard2 * { animation: none !important; transition: none !important; } }
 @media (max-width: 900px) { .qcard2 { grid-template-columns: 170px minmax(0, 1fr); } .qc-art { height: 130px; } }
 @media (max-width: 640px) { .qcard2 { grid-template-columns: minmax(0, 1fr); } .qc-art { height: 140px; } .wreward { grid-template-columns: minmax(0, 1fr); } .wreward::before { left: 39px; } }
+
+/* ---------- M13: breadcrumb, XP meter, Basics Village ---------- */
+.crumbs { flex: 1; min-width: 0; } .crumbs ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+.crumbs li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 15px; }
+.crumbs a { color: var(--muted); font-weight: 600; padding: 4px 8px; border-radius: 8px; white-space: nowrap; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: color .15s, background-color .15s, text-decoration-color .15s; }
+.crumbs a:hover, .crumbs a:focus-visible { color: var(--violet); background: #f1effa; text-decoration-color: currentColor; }
+.crumbs i { font-style: normal; color: #b9b6c9; font-size: 18px; }
+.crumbs [aria-current] { font-weight: 800; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crumbs li:last-child { flex: 1; min-width: 0; }
+@media (max-width: 700px) { .crumbs li:first-child { display: none; } .crumbs a { padding: 4px 4px; } .crumbs [aria-current] { font-size: 15px; } }
+
+.sxp { display: none; }
+.sxp2 { display: grid; gap: 3px; min-width: 150px; padding: 6px 12px; border-radius: 14px; background: #fdf3dc; color: #8a5a00; line-height: 1.1; transition: box-shadow .3s; }
+.sxp2:hover { box-shadow: 0 0 0 2px #f1d79a; }
+.sx-top { font-size: 10.5px; letter-spacing: .06em; white-space: nowrap; } .sx-top b { font-weight: 800; } .sx-name { font-weight: 700; opacity: .85; }
+.sx-n { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; } .sx-n svg { width: 12px; height: 12px; }
+.sx-bar { height: 5px; border-radius: 3px; background: rgba(138, 90, 0, .15); overflow: hidden; }
+.sx-bar i { display: block; height: 100%; width: var(--f); border-radius: inherit; background: linear-gradient(90deg, #f59e0b, #e9b949); animation: sxfill 1s .2s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes sxfill { from { width: var(--f0); } }
+.sxp2.zero .sx-bar { animation: sxpulse 2.8s ease-in-out infinite; } @keyframes sxpulse { 50% { box-shadow: 0 0 0 3px rgba(233, 185, 73, .25); } }
+.sxp2.grew { animation: sxglow 1.4s ease-out; } @keyframes sxglow { 30% { box-shadow: 0 0 0 4px rgba(233, 185, 73, .45), 0 0 18px rgba(233, 185, 73, .6); } }
+.sxp2.levelup { background: linear-gradient(90deg, #fde68a, #fdf3dc); animation: sxglow 1.4s ease-out 2; } .sxp2.levelup .sx-top b { color: #b45309; }
+@media (max-width: 700px) { .sx-name { display: none; } .sxp2 { min-width: 96px; padding: 5px 9px; } }
+
+/* the village */
+.lpath.scene { border-radius: 26px; overflow: hidden; box-shadow: 0 14px 34px rgba(30, 60, 30, .18), inset 0 0 0 1px rgba(255, 255, 255, .4); }
+.vscene { position: absolute; inset: 0; pointer-events: none; }
+.vland { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vwave { fill: none; stroke: rgba(255, 255, 255, .45); stroke-width: 2; vector-effect: non-scaling-stroke; animation: vwave 6s ease-in-out infinite; }
+@keyframes vwave { 50% { transform: translateX(-2px); opacity: .25; } }
+.vfoam { animation: vfoam 5s ease-in-out infinite; } @keyframes vfoam { 50% { opacity: .35; } }
+.vlight { position: absolute; inset: 0; background: radial-gradient(70% 40% at 10% 0%, rgba(255, 244, 214, .45), transparent 70%); animation: vlight 14s ease-in-out infinite; }
+@keyframes vlight { 50% { opacity: .55; } }
+.vsp { position: absolute; transform: translate(-50%, -50%); display: block; } .vsp svg { display: block; width: 100%; height: auto; overflow: visible; }
+.vsway { transform-box: fill-box; transform-origin: 50% 100%; animation: vsway 5s ease-in-out infinite; } @keyframes vsway { 50% { transform: rotate(2.5deg); } }
+.vbob { animation: vbob 4s ease-in-out infinite; } @keyframes vbob { 50% { transform: translateY(2px) rotate(-1.5deg); } }
+.vfly { animation: vfly 38s linear infinite; } .vfly.v2 { animation-duration: 52s; animation-delay: -20s; }
+@keyframes vfly { from { transform: translate(-50%, -50%) translateX(-40vw); } to { transform: translate(-50%, -50%) translateX(60vw); } }
+.vcloud { opacity: .45; animation: vcloud 80s linear infinite; } .vcloud.c2 { animation-duration: 110s; animation-delay: -50s; }
+@keyframes vcloud { from { transform: translate(-50%, -50%) translateX(-50vw); } to { transform: translate(-50%, -50%) translateX(60vw); } }
+.lpath.scene .lline .lbase { stroke: #e9d6a4; stroke-width: 22; stroke-dasharray: none; opacity: .95; }
+.lpath.scene .lline .ldone { stroke: #f5c451; stroke-width: 8; stroke-dasharray: none; opacity: .9; }
+.lvn.bld { gap: 2px; } .lvn.bld .lbld { display: block; width: 116px; height: 106px; margin-bottom: -26px; transition: transform .25s, filter .3s; filter: drop-shadow(0 6px 6px rgba(30, 40, 20, .25)); }
+.lvn.bld .lbld svg { width: 100%; height: 100%; overflow: visible; }
+.lvn.bld .lorb { width: 50px; height: 50px; font-size: 18px; z-index: 1; } .lvn.bld .lorb .lnum svg { width: 20px; height: 20px; } .lvn.bld .ltype { width: 22px; height: 22px; right: -9px; bottom: -4px; } .lvn.bld .ltype svg { width: 12px; height: 12px; }
+.lvn.bld { transform: translate(-50%, -64%); }
+.lvn.bld:not(.locked):hover .lbld, .lvn.bld.sel .lbld { transform: translateY(-4px); filter: drop-shadow(0 10px 10px rgba(30, 40, 20, .3)) brightness(1.05); }
+.lvn.bld.locked .lbld { filter: grayscale(.85) brightness(.95) opacity(.75); }
+.lvn.bld.next .lbld { filter: drop-shadow(0 0 14px rgba(253, 230, 138, .9)) drop-shadow(0 6px 6px rgba(30, 40, 20, .25)); }
+.lvn.bld .lcard { top: 40px; } .lvn.bld .lstars { background: rgba(255, 255, 255, .75); padding: 1px 6px; border-radius: 99px; }
+.vflag { transform-box: fill-box; transform-origin: 0 50%; animation: vflag 1.8s ease-in-out infinite; } @keyframes vflag { 50% { transform: skewY(-6deg) scaleX(.9); } }
+.vlamp { animation: vlamp 3s ease-in-out infinite; } @keyframes vlamp { 50% { fill: #fef08a; filter: drop-shadow(0 0 4px #fde68a); } }
+.vbeam { transform-box: view-box; transform-origin: 60px 19px; animation: vbeam 7s ease-in-out infinite; opacity: .7; } @keyframes vbeam { 0%, 100% { transform: scaleX(1); opacity: .7; } 50% { transform: scaleX(-1); opacity: .35; } }
+.vsmoke circle { animation: vsmoke 4s ease-out infinite; } .vsmoke circle:nth-child(2) { animation-delay: 1.3s; } .vsmoke circle:nth-child(3) { animation-delay: 2.6s; }
+@keyframes vsmoke { from { transform: translateY(8px); opacity: 0; } 30% { opacity: .7; } to { transform: translateY(-8px); opacity: 0; } }
+.lvn.bld.locked .vflag, .lvn.bld.locked .vbeam, .lvn.bld.locked .vsmoke { animation: none; } .lvn.bld.locked .vbeam { display: none; }
+.vart { position: absolute; inset: 0; display: grid; place-items: end center; } .vart-bg { position: absolute; inset: 0; width: 100%; height: 100%; } .vart .vb { position: relative; width: 62%; height: auto; margin-bottom: 4%; filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .3)); }
+.qc-place { display: inline-flex; align-self: start; width: max-content; max-width: 100%; padding: 3px 10px; border-radius: 99px; background: rgba(255, 255, 255, .12); font-size: 12px; font-weight: 700; color: #fde68a; }
+.lpplace { display: flex; align-items: center; gap: 8px; margin: -4px 0 6px; } .lpplace .vb { width: 54px; height: 50px; } .lpplace span { font-weight: 800; color: #6b4f36; }
+.lpchips { margin: 0 0 4px; } .lpchips span { background: var(--bg); color: var(--muted); }
+.lpbody.swap > * { animation: frin .3s ease-out both; }
+.static .vscene *, .static .lvn.bld * { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .vscene *, .lvn.bld *, .sxp2, .sx-bar i, .sx-bar { animation: none !important; } }
+@media (max-width: 640px) {
+  .lpath.scene { padding: 14px 10px 14px 4px; } .lpath.scene .vsp { display: none; }
+  .lpath.scene::before { left: 43px; background: repeating-linear-gradient(#e9d6a4 0 14px, #e9d6a4 14px 28px); width: 12px; margin-left: -4px; opacity: .9; }
+  .lvn.bld { transform: none; grid-template-columns: 84px minmax(0, 1fr); } .lvn.bld .lbld { width: 84px; height: 76px; margin-bottom: -22px; grid-row: 1; grid-column: 1; }
+  .lvn.bld .lorb { grid-row: 2; grid-column: 1; } .lvn.bld .lstars { grid-row: 3; grid-column: 1; } .lvn.bld .lcard { grid-row: 1 / span 3; top: 0; }
+}
+.lpath.scene .lvn.locked .lcard { opacity: 1; background: rgba(255, 255, 255, .94); } .lpath.scene .lvn.locked .lcard b { color: #4b5563; }

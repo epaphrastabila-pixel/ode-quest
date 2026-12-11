@@ -105,3 +105,13 @@ test('level path: states and level facts come from real data', async () => {
   const boss = worlds.flatMap((x) => x.levels).find((l) => l.type === 'boss');
   assert.ok(levelMeta(boss).boss && levelMeta(boss).stars[2].includes('3 hearts'));
 });
+
+test('Basics Village: one real place per World 1 level, Town Hall first, Lighthouse for the boss', async () => {
+  const { SCENES, building, sceneLayer } = await import('../js/ui/village.js');
+  const w1 = worlds.find((w) => w.id === 'w1'), sc = SCENES.w1;
+  assert.equal(sc.places.length, w1.levels.length);
+  assert.equal(sc.places[0][1], 'Town Hall');
+  assert.equal(w1.levels[w1.levels.length - 1].type, 'boss'); assert.equal(sc.places.at(-1)[0], 'lighthouse');
+  for (const [k] of sc.places) assert.ok(building(k).startsWith('<svg'), k);
+  assert.ok(sceneLayer(1200).includes('vscene'));
+});

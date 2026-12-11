@@ -3,7 +3,7 @@ import { store, levelInfo, todayXP, dayKey, msToMidnight } from './engine/store.
 import { rich } from './engine/tex.js';
 import { runLevel } from './modes/runner.js';
 import { runFlashcards } from './modes/flashcards.js';
-import { isMuted, getSound, setSound, sfx, installClickSounds } from './engine/sfx.js';
+import { isMuted, getSound, setSound, sfx, installClickSounds, ambient, refreshAmbient } from './engine/sfx.js';
 import { runArena, runBoard } from './modes/duel.js';
 import { playground } from './modes/code.js';
 import { runMap } from './modes/map.js';
@@ -16,6 +16,7 @@ import { runSimLab } from './modes/simlab.js';
 import { portrait, dialogue, GUIDE_BY_COURSE, character } from './ui/characters.js';
 import { resolveMap } from './content/maps.js';
 import { courseThumb, slopeField } from './ui/thumbs.js';
+import { sceneFor, buildingArt } from './ui/village.js';
 import { mountBoard } from './ui/leader.js';
 import { studyChart, radar, badgeShelf, nextAchievement, miniMap, dailyGoal, streakCard, STREAK_MILESTONES, bindTips, countUp, safe, medal } from './ui/dashviz.js';
 import { companion, greeting } from './ui/companion.js';
@@ -55,6 +56,7 @@ window.addEventListener('hashchange', route);
 
 function route() {
   const [, page, arg, extra] = location.hash.split('/');
+  if (page !== 'w') ambient(null); // a place's soundscape fades out as soon as you leave it (lessons stay quiet)
   window.scrollTo(0, 0);
   if (page === 'w') { const c = courseOfWorld(arg); if (c && c !== course) setCourse(c.id); return worldScreen(course.worlds.find((w) => w.id === arg)); }
   if (page === 'courses') return chooser();
@@ -137,13 +139,26 @@ function sidebar() {
     <nav class="snav" aria-label="Main">${NAV.map(([href, ic, t]) => `<a href="${href}"${href === cur ? ' aria-current="page"' : ''}>${icon(ic)}<span>${t}</span></a>`).join('')}</nav>
     <a class="sme" href="#/arena"><span class="sav">${esc((name[0] || 'P').toUpperCase())}</span><span><b>${esc(name)}</b><small>Level ${L.level} · ${esc(course.code)}</small></span></a></aside>`;
 }
-function topbar(back, title = '') {
+/** crumbs: [[href, label], …, [null, current]]: real links for every step except the current page */
+function topbar(back, title = '', crumbs = null) {
   const s = store.get();
+  const head = crumbs ? `<nav class="crumbs" aria-label="Breadcrumb"><ol>${crumbs.map(([href, t], i) => `<li>${href ? `<a href="${href}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`}${i < crumbs.length - 1 ? '<i aria-hidden="true">›</i>' : ''}</li>`).join('')}</ol></nav>` : `<h1 class="stitle">${esc(title)}</h1>`;
   return `${sidebar()}<header class="stop">
-    ${back ? `<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>` : ''}<h1 class="stitle">${esc(title)}</h1>
-    <span class="spill sxp" title="Experience points">${icon('bolt')}${s.xp.toLocaleString()} XP</span>
+    ${back ? `<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>` : ''}${head}
+    ${xpMeter(s.xp)}
     ${(() => { const sn = store.streakNow(); return `<span class="spill sst${sn.count ? '' : ' off'}" title="Learning streak: ${sn.count} day${sn.count === 1 ? '' : 's'}${sn.today ? ' (today counted)' : ''}" aria-label="Learning streak: ${sn.count} days">${icon('flame')}${sn.count}</span>`; })()}
     <button class="icon-btn mute" aria-label="Sound settings" aria-haspopup="dialog" aria-expanded="false">${icon(isMuted() ? 'mute' : 'sound')}</button></header>`;
+}
+// the top-bar XP meter: real level thresholds (levelInfo); fills from what it showed last time, celebrates a level-up
+function xpMeter(xp) {
+  const L = levelInfo(xp); let prev = null;
+  try { prev = JSON.parse(sessionStorage.getItem('odequest.topxp') || 'null'); sessionStorage.setItem('odequest.topxp', JSON.stringify({ xp })); } catch { /* fine */ }
+  const up = prev && prev.xp < xp, levelUp = up && levelInfo(prev.xp).level < L.level;
+  const f0 = up && !levelUp ? levelInfo(prev.xp).frac : levelUp ? 0 : L.frac;
+  return `<a class="sxp2${xp ? '' : ' zero'}${up ? ' grew' : ''}${levelUp ? ' levelup' : ''}" href="#/" title="Level ${L.level} — ${levelName(L.level)}: ${L.into} of ${L.need} XP to level ${L.level + 1} (${L.need - L.into} to go). Total ${xp.toLocaleString()} XP." aria-label="Level ${L.level}, ${levelName(L.level)}. ${L.into} of ${L.need} XP to the next level.">
+    <span class="sx-top"><b>${levelUp ? 'LEVEL UP! ' : ''}LVL ${L.level}</b><span class="sx-name"> — ${levelName(L.level).toUpperCase()}</span></span>
+    <span class="sx-n">${icon('bolt')}${L.into.toLocaleString()} / ${L.need.toLocaleString()} XP</span>
+    <span class="sx-bar"><i style="--f:${(L.frac * 100).toFixed(1)}%;--f0:${(f0 * 100).toFixed(1)}%"></i></span></a>`;
 }
 function bindTop() {
   const m = root.querySelector('.mute');
@@ -159,11 +174,14 @@ function soundPanel(btn) {
     <label class="sv"><span>Volume <output>${Math.round(s.vol * 100)}%</output></span><input type="range" min="0" max="100" step="5" value="${Math.round(s.vol * 100)}" data-k="vol" aria-label="Sound volume"></label>
     <label class="sw sm"><input type="checkbox" data-k="ui" ${s.ui ? 'checked' : ''}><span>Interface sounds <small>clicks, map transitions</small></span></label>
     <label class="sw sm"><input type="checkbox" data-k="reward" ${s.reward ? 'checked' : ''}><span>Achievement sounds <small>XP, lessons, unlocks, badges, daily goal</small></span></label>
-    <button class="btn ghost sndtest">${icon('sound')} Play a sample</button>`;
+    <button class="btn ghost sndtest">${icon('sound')} Play a sample</button>
+    <hr><b>Ambient sound</b>
+    <label class="sw sm ambsw"><input type="checkbox" data-k="amb" ${s.amb ? 'checked' : ''}><span>Places <small>waves and gulls on Foundation Shores; never during lessons</small></span></label>
+    <label class="sv amb"><span>Ambient volume <output>${Math.round(s.ambVol * 100)}%</output></span><input type="range" min="0" max="100" step="5" value="${Math.round(s.ambVol * 100)}" data-k="ambVol" aria-label="Ambient volume"></label>`;
   document.body.appendChild(pop); btn.setAttribute('aria-expanded', 'true');
   const r = btn.getBoundingClientRect(); pop.style.top = `${r.bottom + 8}px`; pop.style.right = `${Math.max(8, innerWidth - r.right)}px`;
-  const sync = () => { const v = getSound(); pop.classList.toggle('off', !v.on); btn.innerHTML = icon(v.on ? 'sound' : 'mute'); };
-  pop.querySelectorAll('[data-k]').forEach((el) => { el.oninput = () => { const k = el.dataset.k; setSound({ [k]: k === 'vol' ? el.value / 100 : el.checked }); if (k === 'vol') pop.querySelector('output').textContent = `${el.value}%`; sync(); }; });
+  const sync = () => { const v = getSound(); pop.classList.toggle('off', !v.on); pop.classList.toggle('ambOff', !v.amb); btn.innerHTML = icon(v.on || v.amb ? 'sound' : 'mute'); };
+  pop.querySelectorAll('[data-k]').forEach((el) => { el.oninput = () => { const k = el.dataset.k, num = k === 'vol' || k === 'ambVol'; setSound({ [k]: num ? el.value / 100 : el.checked }); if (num) el.closest('label').querySelector('output').textContent = `${el.value}%`; if (k === 'amb' || k === 'ambVol') refreshAmbient(); sync(); }; });
   pop.querySelector('.sndtest').onclick = () => sfx(getSound().reward ? 'right' : 'whoosh');
   sync(); pop.querySelector('input').focus();
   const close = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !pop.contains(e.target) && !btn.contains(e.target)) { pop.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', close, true); document.removeEventListener('keydown', close, true); } };
@@ -384,7 +402,9 @@ function worldScreen(w) {
   try { all[w.id] = { t: Date.now(), done: doneN, stars }; localStorage.setItem(WSEEN, JSON.stringify(all)); } catch { /* fine */ }
   const pick = Math.max(0, states.findIndex((x) => x === 'progress') >= 0 ? states.indexOf('progress') : states.indexOf('next') >= 0 ? states.indexOf('next') : 0);
   const hrefFor = (i) => (states[i] === 'locked' ? null : `#/play/${w.levels[i].id}${states[i] === 'progress' ? '/resume' : ''}`);
-  const panel = (i) => levelPanel(w, w.levels[i], i, states[i], recs[i], { href: hrefFor(i), prev: w.levels[i - 1], last: st0.last });
+  const scene = sceneFor(w.id); // an illustrated village where one exists (World 1: Basics Village); other worlds keep the plain path
+  const panel = (i) => levelPanel(w, w.levels[i], i, states[i], recs[i], { href: hrefFor(i), prev: w.levels[i - 1], last: st0.last, place: scene?.places[i] });
+  if (island?.id === 'shores') ambient('shores'); else ambient(null); // optional coastal ambience (own switch in sound settings)
   // the world reward, from the same progress data: next world (unlock rule), the Explorer badge (achievement system)
   const mp = resolveMap(course), nwIsland = nw && mp.islands.find((x) => x.worlds.includes(nw.id)), nwOpen = !!nw && worldUnlocked(nw);
   const allB = badges(st0, courses.flatMap((c) => c.worlds)); store.noteBadges(allB.filter((b) => b.got).map((b) => b.title));
@@ -392,14 +412,14 @@ function worldScreen(w) {
   const rw = { doneN, total: w.levels.length, remaining: w.levels.filter((l) => !store.level(l.id)?.done), explorer, at: exAt, nw, nwOpen, island: nwIsland, env: mp.env, stars, max };
   const qi = next ? w.levels.indexOf(next) : -1;
   root.innerHTML = `
-    ${topbar('#/map', `${course.code} · World ${w.num}`)}
+    ${topbar('#/map', `${course.code} · World ${w.num}`, [['#/', 'Dashboard'], ['#/map', course.code], [null, `World ${w.num} — ${w.name}`]])}
     <section class="wban" style="--wc:${w.color}">${landscape(course.id, 'wb-art')}
       <div class="wb-in"><div class="wb-l"><span class="wb-tag">${island ? `${esc(island.name)} · ` : ''}World ${w.num}</span><h2>${w.icon} ${esc(w.name)}</h2><p>${rich(w.blurb)}</p>
         <div class="wb-stats"><span>${icon('book')} ${esc(w.source)}</span></div>
         <div class="dbtns">${w.drills?.length ? `<a class="btn glass" href="#/drill/${w.id}">${icon('target')} Practice drill</a>` : ''}<a class="btn glass" href="#/map">${icon('map')} Map</a></div></div>
       <aside class="guide" style="--cb:${g.color}">${portrait(guide)}<div><b>${guide}</b><small>${esc(g.role)}</small>${lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div></aside></div>
     </section>
-    ${safe(() => questCard(w, next, qi, qi >= 0 ? states[qi] : null, { art: courseThumb(course.id), href: qi >= 0 ? hrefFor(qi) : '', last: st0.last, earned: { stars, max, unlocked: nwOpen ? nw : null } }), 'The quest card')}
+    ${safe(() => questCard(w, next, qi, qi >= 0 ? states[qi] : null, { art: scene && qi >= 0 ? buildingArt(scene.places[qi][0]) : courseThumb(course.id), place: scene && qi >= 0 ? scene.places[qi] : null, village: scene?.village, href: qi >= 0 ? hrefFor(qi) : '', last: st0.last, earned: { stars, max, unlocked: nwOpen ? nw : null } }), 'The quest card')}
     <section class="wsum" style="--wc:${w.color}">
       <div class="wpring">${levelRing(doneN, w.levels.length, { from: Math.min(seen?.done ?? doneN, doneN), celebrate })}</div>
       <div class="wpstars"><div class="wpsh">${icon('star')}<div><b><span data-count="${stars}" data-from="${Math.min(seen?.stars ?? stars, stars)}">${stars}</span>/${max}</b><small>Stars earned</small></div></div>
@@ -410,7 +430,7 @@ function worldScreen(w) {
         <li><span class="lg2 done">${icon('check')}</span>Completed</li><li><span class="lg2 locked">${icon('lock')}</span>Locked</li></ul>
     </section>
     <div class="wlay">
-      <div class="wpathcol">${levelPath(w, w.levels, recs, states, { fresh, last: st0.last })}
+      <div class="wpathcol">${levelPath(w, w.levels, recs, states, { fresh, last: st0.last, scene })}
         ${safe(() => rewardRow(w, { ...rw, medalHTML: medal(explorer), opening: celebrate }), 'The world reward')}</div>
       <aside class="lpanel" aria-live="polite" aria-label="Level details"><button class="icon-btn lpclose" aria-label="Close level details">${icon('close')}</button><div class="lpbody">${panel(pick)}</div></aside>
     </div>`;
@@ -418,7 +438,7 @@ function worldScreen(w) {
   const lp = root.querySelector('.lpanel'), body = lp.querySelector('.lpbody'), nodes = [...root.querySelectorAll('.lvn[data-i]')];
   const select = (i, openSheet) => {
     nodes.forEach((b) => b.classList.toggle('sel', +b.dataset.i === i)); root.querySelectorAll('[data-r]').forEach((x) => x.classList.remove('sel'));
-    body.innerHTML = panel(i);
+    body.innerHTML = panel(i); body.classList.remove('swap'); void body.offsetWidth; body.classList.add('swap');
     if (openSheet) { lp.classList.add('open'); if (matchMedia('(max-width: 900px)').matches) lp.querySelector('.lpclose').focus(); }
   };
   select(pick, false);

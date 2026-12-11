@@ -5,7 +5,7 @@
 
 const KEY = 'odequest.sound', OLD_KEY = 'odequest.muted';
 const LS = typeof localStorage !== 'undefined' ? localStorage : null;
-const DEFAULTS = { on: true, vol: 0.7, ui: true, reward: true };
+const DEFAULTS = { on: true, vol: 0.7, ui: true, reward: true, amb: true, ambVol: 0.5 };
 export function getSound() {
   try {
     const s = JSON.parse(LS?.getItem(KEY) || 'null');
@@ -95,3 +95,62 @@ export function sfxSequence(names) {
 export function installClickSounds(doc = document) {
   doc.addEventListener('click', (e) => { if (e.isTrusted && e.target.closest?.('.btn, .icon-btn, .chip, .dgo2, .actl, .azoom button')) sfx('click'); }, true);
 }
+
+// ---------- ambient soundscapes (separate from effects: own switch and volume) ----------
+// Synthesized and never a fixed loop: each wave has its own length and strength, gulls come at random intervals,
+// so it does not become repetitive. Starts only after the student has interacted; fades in and out.
+let amb = null;
+function noiseBuffer(a, secs = 3) { const len = a.sampleRate * secs, b = a.createBuffer(1, len, a.sampleRate), d = b.getChannelData(0); let last = 0; for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5 + (Math.random() * 2 - 1) * 0.15; } return b; }
+function shores(a, out) {
+  const timers = [], nodes = [];
+  const loop = (filter, f, q) => { const src = a.createBufferSource(); src.buffer = noiseBuffer(a); src.loop = true; const fl = a.createBiquadFilter(); fl.type = filter; fl.frequency.value = f; fl.Q.value = q; const g = a.createGain(); g.gain.value = 0; src.connect(fl).connect(g).connect(out); src.start(); nodes.push(src); return g; };
+  const waves = loop('lowpass', 520, 0.4), breeze = loop('bandpass', 900, 0.35);
+  const wave = () => { const t = a.currentTime, up = 2 + Math.random() * 2, down = 3 + Math.random() * 3, peak = 0.35 + Math.random() * 0.35;
+    waves.gain.cancelScheduledValues(t); waves.gain.setValueAtTime(waves.gain.value, t); waves.gain.linearRampToValueAtTime(peak, t + up); waves.gain.linearRampToValueAtTime(0.06, t + up + down);
+    timers.push(setTimeout(wave, (up + down + Math.random() * 1.5) * 1000)); };
+  const gust = () => { const t = a.currentTime; breeze.gain.linearRampToValueAtTime(0.02 + Math.random() * 0.05, t + 4 + Math.random() * 4); timers.push(setTimeout(gust, 6000 + Math.random() * 6000)); };
+  const gull = () => {
+    const t = a.currentTime + 0.05, lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.connect(out);
+    for (let k = 0, n = 2 + Math.floor(Math.random() * 2); k < n; k++) {
+      const o = a.createOscillator(), g = a.createGain(), at = t + k * (0.32 + Math.random() * 0.1), f = 1150 + Math.random() * 250;
+      o.type = 'triangle'; o.frequency.setValueAtTime(f * 1.25, at); o.frequency.exponentialRampToValueAtTime(f * 0.8, at + 0.12); o.frequency.exponentialRampToValueAtTime(f, at + 0.24);
+      g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.018, at + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.26);
+      o.connect(g).connect(lp); o.start(at); o.stop(at + 0.3);
+    }
+    timers.push(setTimeout(gull, 14000 + Math.random() * 26000));
+  };
+  wave(); gust(); timers.push(setTimeout(gull, 5000 + Math.random() * 8000));
+  return () => { timers.forEach(clearTimeout); nodes.forEach((n) => { try { n.stop(); } catch { /* stopped */ } }); };
+}
+const SCAPES = { shores };
+
+/** Play a soundscape for the current place (null stops it). Waits for the first tap if the student has not interacted yet. */
+export function ambient(name) {
+  if (amb?.name === name) return;
+  stopAmbient();
+  if (!name || !SCAPES[name] || typeof window === 'undefined') return;
+  const start = () => {
+    const s = getSound(); if (!s.amb || amb?.name !== name || amb.stop) return;
+    try {
+      const a = audio(), master = a.createGain(); master.gain.setValueAtTime(0.0001, a.currentTime); master.gain.linearRampToValueAtTime(0.5 * s.ambVol, a.currentTime + 2.5); master.connect(a.destination);
+      amb.master = master; amb.stop = SCAPES[name](a, master);
+    } catch { /* no audio */ }
+  };
+  amb = { name, master: null, stop: null };
+  if (armed) start(); else { const go = () => { removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); setTimeout(start, 0); }; addEventListener('pointerdown', go, true); addEventListener('keydown', go, true); amb.cancel = go; }
+}
+export function stopAmbient() {
+  if (!amb) return;
+  const { master, stop, cancel } = amb; amb = null;
+  if (cancel) { removeEventListener('pointerdown', cancel, true); removeEventListener('keydown', cancel, true); }
+  if (master && ctx) { const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(0.0001, t + 1.2); setTimeout(() => { stop?.(); master.disconnect(); }, 1300); } else stop?.();
+}
+/** apply a new ambient volume / switch immediately */
+export function refreshAmbient() {
+  const s = getSound(); if (!amb) return;
+  if (!s.amb) { const n = amb.name; stopAmbient(); amb = { name: n, master: null, stop: null, off: true }; return; }
+  if (amb.master && ctx) amb.master.gain.linearRampToValueAtTime(0.5 * s.ambVol, ctx.currentTime + 0.3);
+  else if (amb.off) { const n = amb.name; amb = null; ambient(n); }
+}
+// never keep sound going in a hidden tab
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else ctx.resume(); });

@@ -3,6 +3,7 @@
 // step types) and the saved progress (store.level records); nothing here creates or changes progress.
 import { icon } from './icons.js';
 import { rich } from '../engine/tex.js';
+import { building, sceneLayer } from './village.js';
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const strip = (h) => String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); // keeps $…$ math for rich()
@@ -53,7 +54,7 @@ export const statusText = (st) => STATUS[st];
 const starRow = (n, { animate = false, size = '' } = {}) => `<span class="lstars ${size}" role="img" aria-label="${n} of 3 stars earned">${[1, 2, 3].map((k) => `<i class="${k <= n ? 'on' : ''}${animate && k <= n ? ' pop' : ''}" style="${animate ? `animation-delay:${0.25 + (k - 1) * 0.28}s` : ''}">★</i>`).join('')}</span>`;
 
 /** The winding path. fresh = level ids whose stars were earned since this screen was last seen (they animate in). */
-export function levelPath(world, levels, recs, states, { fresh = new Set(), last = null } = {}) {
+export function levelPath(world, levels, recs, states, { fresh = new Set(), last = null, scene = null } = {}) {
   const X = [20, 50, 80, 50], ROW = 150, n = levels.length, H = n * ROW;
   const pos = (i) => [X[i % 4], i * ROW + ROW / 2];
   const d = Array.from({ length: n }, (_, i) => pos(i)).map(([x, y], i, a) => (i ? `C${a[i - 1][0]} ${a[i - 1][1] + ROW / 2} ${x} ${y - ROW / 2} ${x} ${y}` : `M${x} ${y}`)).join('');
@@ -61,12 +62,14 @@ export function levelPath(world, levels, recs, states, { fresh = new Set(), last
   const nodes = levels.map((l, i) => {
     const st = states[i], r = recs[i], [x, y] = pos(i), locked = st === 'locked', lp = st === 'progress' && last?.total ? ` · step ${last.step + 1} of ${last.total}` : '';
     const label = `Level ${i + 1}: ${l.title}. ${STATUS[st]}${lp}. ${r?.stars || 0} of 3 stars.${locked ? ` Unlocks after level ${i}.` : ''}`;
-    return `<button type="button" class="lvn ${st} ${l.type} ${x > 60 ? 'lft' : 'rgt'}" style="left:${x}%;top:${y}px" data-i="${i}" aria-label="${esc(label)}"${locked ? ' aria-disabled="true"' : ''}>
-      <span class="lorb"><span class="lnum">${locked ? icon('lock') : st === 'done' || st === 'perfect' ? icon('check') : i + 1}</span><span class="ltype" title="${TYPE_NAME[l.type]}">${icon(TYPE_IC[l.type] || 'play')}</span></span>
+    const place = scene?.places[i];
+    return `<button type="button" class="lvn ${st} ${l.type} ${x > 60 ? 'lft' : 'rgt'}${place ? ' bld' : ''}" style="left:${x}%;top:${y}px" data-i="${i}" aria-label="${esc(place ? `${place[1]}. ${label}` : label)}"${locked ? ' aria-disabled="true"' : ''}>
+      ${place ? `<span class="lbld">${building(place[0])}</span>` : ''}<span class="lorb"><span class="lnum">${locked ? icon('lock') : st === 'done' || st === 'perfect' ? icon('check') : i + 1}</span><span class="ltype" title="${TYPE_NAME[l.type]}">${icon(TYPE_IC[l.type] || 'play')}</span></span>
       ${starRow(r?.stars || 0, { animate: fresh.has(l.id) })}
-      <span class="lcard"><small>Level ${i + 1} · ${TYPE_NAME[l.type]}</small><b>${esc(l.title)}</b><em class="lst">${locked ? `${icon('lock')} Locked` : st === 'next' ? `${icon('play')} Recommended next` : st === 'progress' ? `In progress${lp}` : STATUS[st]}</em></span></button>`;
+      <span class="lcard"><small>Level ${i + 1} · ${place ? `${esc(place[1])} · ` : ''}${TYPE_NAME[l.type]}</small><b>${esc(l.title)}</b><em class="lst">${locked ? `${icon('lock')} Locked` : st === 'next' ? `${icon('play')} Recommended next` : st === 'progress' ? `In progress${lp}` : STATUS[st]}</em></span></button>`;
   }).join('');
-  return `<div class="lpath" style="--wc:${world.color};height:${H}px" role="list" aria-label="Levels in ${esc(world.name)}">
+  return `<div class="lpath${scene ? ' scene' : ''}" style="--wc:${world.color};height:${H}px" role="list" aria-label="Levels in ${esc(world.name)}${scene ? `, the places of ${esc(scene.village)}` : ''}">
+    ${scene ? sceneLayer(H) : ''}
     <svg class="lline" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" class="lbase"/><path d="${d}" class="ldone" pathLength="100" style="stroke-dasharray:${((Math.max(0, doneUpTo - 1) / Math.max(1, n - 1)) * 100).toFixed(1)} 1000"/></svg>
     ${nodes}</div>`;
 }
@@ -81,13 +84,15 @@ export function levelRing(done, total, { from = done, celebrate = false } = {}) 
 }
 
 /** The information panel for one level. href = where Start/Continue goes (null when locked). */
-export function levelPanel(world, level, i, st, rec, { href = null, prev = null, last = null } = {}) {
+export function levelPanel(world, level, i, st, rec, { href = null, prev = null, last = null, place = null } = {}) {
   const m = levelMeta(level), stars = rec?.stars || 0, locked = st === 'locked';
   const act = locked ? `<p class="lpreq">${icon('lock')} <span><b>Locked.</b> Complete Level ${i}: “${esc(prev?.title || '')}” to unlock this level.</span></p>`
-    : `<a class="btn primary lpgo" href="${href}">${icon('play')} ${st === 'progress' ? `Continue from step ${(last?.step || 0) + 1}` : rec?.done ? (stars < 3 ? 'Replay for more stars' : 'Replay') : 'Start level'}</a>`;
-  return `<div class="lphead" style="--wc:${world.color}"><small>Level ${i + 1} of ${world.levels.length} · ${TYPE_NAME[level.type]}</small><h3>${esc(level.title)}</h3>
+    : `<a class="btn primary lpgo" href="${href}">${icon('play')} ${st === 'progress' ? `CONTINUE QUEST · step ${(last?.step || 0) + 1}` : rec?.done ? (stars < 3 ? 'Replay for more stars' : 'Replay') : 'START QUEST'}</a>`;
+  const [fic, fname] = FORMAT[level.type] || ['book', 'Lesson'];
+  return `<div class="lphead" style="--wc:${world.color}">${place ? `<div class="lpplace">${building(place[0])}<span>${esc(place[1])}</span></div>` : ''}<small>Level ${i + 1} of ${world.levels.length} · ${TYPE_NAME[level.type]}</small><h3>${esc(level.title)}</h3>
       <span class="lpst ${st}">${locked ? icon('lock') : st === 'done' || st === 'perfect' ? icon('check') : icon('play')} ${STATUS[st]}${st === 'progress' && last?.total ? ` · step ${last.step + 1} of ${last.total}` : ''}</span></div>
     ${level.desc ? `<p class="lpdesc">${rich(level.desc)}</p>` : ''}
+    <div class="qc-meta lpchips"><span>${icon('clock')} ~${estimateMinutes(level)} mins</span><span>${icon(fic)} ${fname}</span></div>
     <div class="lpstars">${starRow(stars, { size: 'big' })}<div><b>${stars}/3 stars earned</b><small>Earn up to ${m.maxXP} XP${m.boss ? ` · ${m.hearts} hearts` : ''}</small></div></div>
     <h4>How to earn stars</h4><ol class="lprule">${m.stars.map((t, k) => `<li class="${k < stars ? 'got' : ''}"><span>${'★'.repeat(k + 1)}</span>${esc(t)}${k < stars ? ` ${icon('check')}` : ''}</li>`).join('')}</ol>
     <p class="lpnote">Stars are kept: replaying can only raise them.</p>
@@ -107,7 +112,7 @@ const FORMAT = { quest: ['book', 'Reading lesson'], puzzle: ['layers', 'Step-by-
  * The quest card for the recommended level (or the cleared state). art = subject illustration HTML.
  * st = its state; earned = { stars, max, unlocked: world|null } for the cleared card.
  */
-export function questCard(world, level, i, st, { art = '', href = '', last = null, earned = null } = {}) {
+export function questCard(world, level, i, st, { art = '', href = '', last = null, earned = null, place = null, village = '' } = {}) {
   if (!level) {
     return `<section class="qcard2 cleared" style="--wc:${world.color}"><div class="qc-art">${art}<span class="qc-badge">${icon('trophy')}</span></div>
       <div class="qc-body"><small>${esc(world.source || `World ${world.num}`)}</small><h3>World cleared!</h3>
@@ -117,7 +122,7 @@ export function questCard(world, level, i, st, { art = '', href = '', last = nul
   }
   const [fic, fname] = FORMAT[level.type] || ['book', 'Lesson'], cont = st === 'progress';
   return `<section class="qcard2" style="--wc:${world.color}"><div class="qc-art">${art}<span class="qc-badge" title="${fname}">${icon(fic)}</span></div>
-    <div class="qc-body"><small>${i === 0 ? esc(world.source || `World ${world.num}`) : `Level ${i + 1} of ${world.levels.length} · ${esc(world.source || '')}`}</small><h3>${esc(level.title)}</h3>
+    <div class="qc-body">${place ? `<span class="qc-place">${esc(village)} · ${esc(place[1])}${i === 0 ? ': where every explorer gets their first briefing' : ''}</span>` : ''}<small>${i === 0 ? esc(world.source || `World ${world.num}`) : `Level ${i + 1} of ${world.levels.length} · ${esc(world.source || '')}`}</small><h3>${esc(level.title)}</h3>
     <p class="qc-hook">${rich(level.desc || '')}</p>
     <div class="qc-meta"><span title="Estimated from the steps in this level">${icon('clock')} ~${estimateMinutes(level)} mins</span><span>${icon(fic)} ${fname}</span><span>${icon('star')} 3 stars to earn</span>${cont && last?.total ? `<span>${icon('play')} Step ${last.step + 1} of ${last.total}</span>` : ''}</div>
     <div class="qc-btns"><a class="btn primary qc-go" href="${href}">${icon('play')} ${cont ? 'CONTINUE QUEST' : 'START QUEST'}</a></div></div></section>`;

@@ -19,14 +19,14 @@ export function badges(st, worlds) {
   const streak = Math.max(st.streak?.best || 0, st.streak?.count || 0);
   return [
     ['play', 'First steps', 'Complete your first lesson', 'Common', done, 1, 'lesson'],
-    ['star', 'Perfect thinker', 'Earn your first perfect (3★) score', 'Common', perfect, 1, 'perfect level'],
+    ['star', 'Perfect thinker', 'Earn your first perfect (3★) score', 'Common', perfect, 1, 'perfect quest'],
     ['flame', 'Consistent learner', 'Keep a 3-day learning streak', 'Common', streak, 3, 'day streak'],
     ['book', 'Math explorer', 'Complete 5 mathematics lessons (MATH 251 or COE 253)', 'Rare', mathDone, 5, 'math lessons'],
     ['code', 'Code apprentice', 'Complete your first C programming challenge', 'Rare', codeDone, 1, 'C challenge'],
     ['flame', 'On fire', '7-day streak', 'Rare', streak, 7, 'day streak'],
     ['flame', 'Two-week scholar', 'Keep a 14-day learning streak', 'Epic', streak, 14, 'day streak'],
     ['flame', 'Unstoppable', 'Keep a 30-day learning streak', 'Legendary', streak, 30, 'day streak'],
-    ['target', 'Sharpshooter', '10 perfect (3★) levels', 'Rare', perfect, 10, 'perfect levels'],
+    ['target', 'Sharpshooter', '10 perfect (3★) quests', 'Rare', perfect, 10, 'perfect quests'],
     ['swords', 'Boss slayer', 'Beat a boss battle', 'Rare', bosses, 1, 'boss'],
     ['map', 'Explorer', 'Clear a whole world', 'Epic', cleared, 1, 'world'],
     ['cards', 'Memory master', 'Study 50 flashcards', 'Epic', cards, 50, 'flashcards'],
@@ -78,7 +78,7 @@ export function missions(st, ctx) {
   const today = dayKey(ctx.now), xpToday = todayXP(st, ctx.now);
   const clearedToday = Object.values(st.levels || {}).filter((l) => l.at && dayKey(l.at) === today).length;
   const list = [
-    { icon: 'target', title: 'Clear a level today', desc: 'Any lesson, puzzle or boss counts.', xp: 30, have: Math.min(clearedToday, 1), need: 1, href: '#/', act: 'Play' },
+    { icon: 'target', title: 'Complete a quest today', desc: 'Any lesson, puzzle or boss counts.', xp: 30, have: Math.min(clearedToday, 1), need: 1, href: '#/', act: 'Play' },
     ctx.cards ? cardMission(ctx.cards, ctx.now) : { icon: 'cards', title: 'Review your flashcards', desc: ctx.due ? `${ctx.due} card${ctx.due > 1 ? 's' : ''} due right now.` : 'Nothing due. Nice!', xp: 20, have: ctx.due ? 0 : 1, need: 1, href: '#/cards', act: 'Review' },
     { icon: 'bolt', title: `Earn ${DAILY_GOAL} XP today`, desc: 'Your daily learning goal.', xp: 40, have: Math.min(xpToday, DAILY_GOAL), need: DAILY_GOAL, href: '#/', act: 'Go' },
   ].filter(Boolean); // the flashcard mission is skipped when the open worlds have no cards

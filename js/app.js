@@ -17,6 +17,7 @@ import { portrait, dialogue, GUIDE_BY_COURSE, character } from './ui/characters.
 import { resolveMap } from './content/maps.js';
 import { courseThumb, slopeField } from './ui/thumbs.js';
 import { sceneFor, buildingArt } from './ui/village.js';
+import { STORIES } from './content/stories.js';
 import { mountBoard } from './ui/leader.js';
 import { studyChart, radar, badgeShelf, nextAchievement, miniMap, dailyGoal, streakCard, STREAK_MILESTONES, bindTips, countUp, safe, medal } from './ui/dashviz.js';
 import { companion, greeting } from './ui/companion.js';
@@ -85,7 +86,7 @@ function route() {
     const anyOpen = (w) => { const c = courses.find((x) => x.worlds.includes(w)); return !w.comingSoon && (PREVIEW || w.num === 1 || worldDone(c.worlds[w.num - 2])); };
     return runSimLab(root, { courses, header: () => topbar('#/', 'Simulation Lab'), bindTop, levelOpen: (w, l) => { const i = w.levels.indexOf(l); return anyOpen(w) && (PREVIEW || i === 0 || !!store.level(w.levels[i - 1].id)?.done); } });
   }
-  if (page === 'map') { if (arg) setCourse(arg); return runMap(root, { course, allWorlds: courses.flatMap((c) => c.worlds), worldUnlocked, worldDone, worldStars, header: (b) => topbar(b, 'Adventure map'), bindTop, go, on3d: (ready) => { if (tourStage() === 'map') ready.then(() => setTimeout(mapTour, 400)); } }); }
+  if (page === 'map') { if (arg) setCourse(arg); return runMap(root, { course, allWorlds: courses.flatMap((c) => c.worlds), worldUnlocked, worldDone, worldStars, header: (b) => topbar(b, 'Adventure map'), bindTop, go, focusWorld: (() => { try { return sessionStorage.getItem('odequest.mapfocus'); } catch { return null; } })(), on3d: (ready) => { if (tourStage() === 'map') ready.then(() => setTimeout(mapTour, 400)); } }); }
   if (page === 'cards') { const one = arg && courses.flatMap((c) => c.worlds).find((w) => w.id === arg && worldUnlocked(w)); return runFlashcards(root, one ? [one] : unlockedWorlds(), { onExit: () => go(one ? `#/w/${one.id}` : '#/'), cram: !!one }); }
   home();
 }
@@ -144,7 +145,7 @@ function topbar(back, title = '', crumbs = null) {
   const s = store.get();
   const head = crumbs ? `<nav class="crumbs" aria-label="Breadcrumb"><ol>${crumbs.map(([href, t], i) => `<li>${href ? `<a href="${href}">${esc(t)}</a>` : `<span aria-current="page">${esc(t)}</span>`}${i < crumbs.length - 1 ? '<i aria-hidden="true">›</i>' : ''}</li>`).join('')}</ol></nav>` : `<h1 class="stitle">${esc(title)}</h1>`;
   return `${sidebar()}<header class="stop">
-    ${back ? `<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>` : ''}${head}
+    ${back ? (() => { const to = { '#/': 'Dashboard', '#/arena': 'Duel arena' }[back] || (back.startsWith('#/map') ? 'Map' : back.startsWith('#/w/') ? 'World' : 'previous page'); return `<a class="sback" href="${back}" aria-label="Back to ${to}">${icon('back')}<span><span class="sbk">Back to </span>${to}</span></a>`; })() : ''}${head}
     ${xpMeter(s.xp)}
     ${(() => { const sn = store.streakNow(); return `<span class="spill sst${sn.count ? '' : ' off'}" title="Learning streak: ${sn.count} day${sn.count === 1 ? '' : 's'}${sn.today ? ' (today counted)' : ''}" aria-label="Learning streak: ${sn.count} days">${icon('flame')}${sn.count}</span>`; })()}
     <button class="icon-btn mute" aria-label="Sound settings" aria-haspopup="dialog" aria-expanded="false">${icon(isMuted() ? 'mute' : 'sound')}</button></header>`;
@@ -246,7 +247,7 @@ function worldInfo(w) {
   const recs = w.levels.map((l) => store.level(l.id)), done = recs.filter((r) => r?.done).length, stars = worldStars(w), max = w.levels.length * 3;
   const open = worldUnlocked(w), prev = worldsOf(w)[w.num - 2];
   const state = w.comingSoon ? 'soon' : !open ? 'locked' : worldDone(w) ? (stars === max ? 'perfect' : 'done') : recs.some(Boolean) ? 'progress' : 'avail';
-  const need = w.comingSoon ? 'This world is not playable yet.' : prev ? `Finish World ${prev.num} (${prev.name}) to unlock: its last level is “${prev.levels[prev.levels.length - 1]?.title || 'the boss'}”.` : '';
+  const need = w.comingSoon ? 'This world is not playable yet.' : prev ? `Finish World ${prev.num} (${prev.name}) to unlock: its last quest is “${prev.levels[prev.levels.length - 1]?.title || 'the boss'}”.` : '';
   return { state, done, total: w.levels.length, stars, max, acc: store.mastery(w.id), need };
 }
 // where each badge is earned, for the Next achievement "Go" button
@@ -295,7 +296,7 @@ function home() {
     ${reminders ? `<section class="drem">${reminders}</section>` : ''}
     <section class="dstats">
       ${statTile('bolt', st.xp > 0, `<span data-count="${st.xp}" data-from="${Math.min(seen?.xp ?? st.xp, st.xp)}">${st.xp.toLocaleString()}</span>`, 'Total XP', 'Your journey begins here!', 'Complete your first lesson to earn XP.', 'Experience points: earned for every correct answer and every level you clear.')}
-      ${statTile('check', done > 0, `<span data-count="${done}" data-from="${Math.min(seen?.done ?? done, done)}">${done}</span>`, `Lesson${done === 1 ? '' : 's'} completed`, 'Your first lesson awaits.', 'Completed lessons will appear here.', 'Levels you have finished in any course.')}
+      ${statTile('check', done > 0, `<span data-count="${done}" data-from="${Math.min(seen?.done ?? done, done)}">${done}</span>`, `Quest${done === 1 ? '' : 's'} completed`, 'Your first quest awaits.', 'Completed quests will appear here.', 'Quests (lessons, puzzles, boss battles…) you have finished in any course.')}
       ${safe(() => { const ms0 = STREAK_MILESTONES.filter((k) => k <= sn.count && sn.today && (seen?.streak ?? sn.count) < k).pop() || 0; return streakCard(sn, wk, { ignite: sn.count === 1 && sn.today && (seen?.streak ?? 1) === 0, milestone: ms0, badge: ms0 ? allB.find((b) => b.unit === 'day streak' && b.need === ms0)?.title : '' }); }, 'Streak')}
       ${statTile('clock', totalSecs >= 60, fmtTime(totalSecs), 'Study time', 'Your learning hours will appear here.', 'Time spent in lessons is counted automatically.', 'Time spent finishing levels (up to 30 minutes counted per level).')}
     </section>
@@ -305,7 +306,7 @@ function home() {
           ${wkXP || wk.some((d) => d.secs) ? `<div class="scstats"><span title="XP earned in the last 7 days">${icon('bolt')}<b>${wkXP.toLocaleString()}</b> XP</span><span title="Time spent finishing levels">${icon('clock')}<b>${wkMin}</b> min</span><span title="Days with any XP this week">${icon('flame')}<b>${activeDays}</b>/7 active days</span></div>` : ''}
           ${safe(() => studyChart(wk, { fresh: freshToday, cta: nx ? `#/play/${nx.l.id}` : '#/map' }), 'Study activity')}</section>
         <section class="dcard"><h3>Today's missions</h3><div class="dms">${ms.map((x) => `<div class="dmission${x.done ? ' done' : ''}"><div class="dic">${icon(x.done ? 'check' : x.icon)}</div><div><b>${x.title}</b><p>${x.desc}</p>${bar(x.have / x.need, x.done ? '#10b981' : null)}<div class="dmeta"><span>${x.meta || (x.done ? 'Completed' : `${x.have} / ${x.need}`)}</span><span class="dxpl">+${x.xp} XP</span></div></div>${x.done ? '<span class="dgo2 ok">Done</span>' : `<a class="dgo2" href="${x.href}">${x.act}</a>`}</div>`).join('')}</div></section>
-        <section class="dcard"><h3>Exam radar <small>readiness per world: levels completed and first-try accuracy</small></h3>
+        <section class="dcard"><h3>Exam radar <small>readiness per world: quests completed and first-try accuracy</small></h3>
           ${(() => { const live = course.worlds.filter((w) => !w.comingSoon), cleared = live.filter(worldDone).length; return m[1] || cleared ? `<p class="dnote">${icon('target')} ${cleared} of ${live.length} worlds completed${m[1] ? ` · ${Math.round((m[0] / m[1]) * 100)}% of all questions right first try` : ''}.</p>` : `<p class="dnote">${icon('target')} Each ring fills as you clear a world's levels. Open worlds start at 0%; locked ones show what unlocks them.</p>`; })()}
           ${safe(() => radar(course.worlds.map((w) => ({ w, ...worldInfo(w) }))), 'Exam radar')}
           ${weak ? `<a class="dlink" href="${weak.drills?.length ? `#/drill/${weak.id}` : `#/w/${weak.id}`}">Recommended: practise ${esc(weak.name)} ${icon('play')}</a>` : ''}</section>
@@ -351,7 +352,7 @@ function mapTour() {
     { title: `Step 2: your ${esc(course.code)} world`, text: 'Each island is a region of the course and each glowing marker is a world, one per lecture. Worlds unlock in order as you clear them.' },
     { target: '.azoom', title: 'Moving around', text: 'Drag to move, scroll or pinch to zoom, and tap an island to fly to it. The compass button resets the view.' },
     { target: dest, title: 'Your first destination', text: `<b>World ${w.num}: ${esc(w.name)}</b> is open and waiting for you.`, next: 'Open it', onNext: () => dest()?.click(), delay: 450 },
-    { target: '.apanel', title: 'The information panel', text: 'It shows the world’s levels, your stars and its activities: lessons, step puzzles, simulations, real-world missions and a boss battle at the end.', onNext: () => setTour('lesson') },
+    { target: '.apanel', title: 'The information panel', text: 'It shows the world’s quests, your stars and its activities: lessons, step puzzles, simulations, real-world missions and a boss battle at the end.', onNext: () => setTour('lesson') },
     { target: '.apanel .abtns .btn.primary', title: 'Step 3: your first quest', text: 'Tap <b>Start</b> to open your first lesson. Finish it to earn real XP, which appears on your dashboard and map.', next: 'Got it' },
   ]);
 }
@@ -371,9 +372,9 @@ function chooser() {
       const levels = c.worlds.flatMap((w) => w.levels), done = levels.filter((l) => store.level(l.id)?.done).length, p = levels.length ? done / levels.length : 0;
       return `<article class="ccard${c === course ? ' on' : ''}" style="--cc:${c.color}">${landscape(c.id, 'cc-art')}
         <div class="cc-body"><span class="dcode">${esc(c.code)}</span><h3>${esc(c.title)}</h3><p>${esc(c.tagline)}</p>
-          ${done ? `<div class="cc-meta"><span>${icon('map')} ${c.worlds.length} worlds</span><span>${icon('check')} ${done}/${levels.length} levels</span><span>${icon('bolt')} ${courseXP(c)} XP</span></div>
+          ${done ? `<div class="cc-meta"><span>${icon('map')} ${c.worlds.length} worlds</span><span>${icon('check')} ${done} of ${levels.length} quests</span><span>${icon('bolt')} ${courseXP(c)} XP</span></div>
           <div class="dbar"><i style="width:${p * 100}%;background:${c.color}"></i></div><small class="muted">${Math.round(p * 100)}% complete · ${esc(c.lecturer)}</small>`
-          : `<div class="cc-meta"><span>${icon('map')} ${c.worlds.length} worlds to explore</span><span>${icon('layers')} ${levels.length} levels</span></div><small class="muted">Follows the lecture slides · ${esc(c.lecturer)}</small>`}
+          : `<div class="cc-meta"><span>${icon('map')} ${c.worlds.length} worlds to explore</span><span>${icon('layers')} ${levels.length} quests</span></div><small class="muted">Follows the lecture slides · ${esc(c.lecturer)}</small>`}
           <div class="cc-btns"><a class="btn primary cc-go" href="${touring ? `#/map/${c.id}` : `#/course/${c.id}`}">${icon('play')} ${done ? 'Continue' : 'Start exploring'}</a><a class="btn ghost" href="#/map/${c.id}">${icon('map')} Map</a></div></div></article>`;
     }).join('')}</section>`;
   bindTop();
@@ -389,6 +390,7 @@ const readW = () => { try { return JSON.parse(localStorage.getItem(WSEEN) || '{}
 function worldScreen(w) {
   if (!w || !worldUnlocked(w)) return go('#/');
   sfx('whoosh'); // only audible after a tap: never on a direct page load
+  try { sessionStorage.setItem('odequest.mapfocus', w.id); } catch { /* fine */ }
   const st0 = store.get(), recs = w.levels.map((l) => store.level(l.id)), doneN = recs.filter((r) => r?.done).length, stars = worldStars(w), max = w.levels.length * 3;
   const states = levelStates(w.levels, recs, (i) => levelUnlocked(w, i), st0.last);
   const next = w.levels.find((_, i) => states[i] === 'progress' || states[i] === 'next') || null;
@@ -414,9 +416,10 @@ function worldScreen(w) {
   root.innerHTML = `
     ${topbar('#/map', `${course.code} · World ${w.num}`, [['#/', 'Dashboard'], ['#/map', course.code], [null, `World ${w.num} — ${w.name}`]])}
     <section class="wban" style="--wc:${w.color}">${landscape(course.id, 'wb-art')}
-      <div class="wb-in"><div class="wb-l"><span class="wb-tag">${island ? `${esc(island.name)} · ` : ''}World ${w.num}</span><h2>${w.icon} ${esc(w.name)}</h2><p>${rich(w.blurb)}</p>
+      <div class="wb-in"><div class="wb-l"><span class="wb-tag">${island ? `${esc(island.name)} · ` : ''}World ${w.num}</span><h2>${w.icon} ${esc(w.name)}</h2>
+        ${STORIES[w.id] ? `<p class="wstory">${rich(STORIES[w.id])}</p>` : ''}<p class="wacad"><b>What you'll learn:</b> ${rich(w.blurb)}</p>
         <div class="wb-stats"><span>${icon('book')} ${esc(w.source)}</span></div>
-        <div class="dbtns">${w.drills?.length ? `<a class="btn glass" href="#/drill/${w.id}">${icon('target')} Practice drill</a>` : ''}<a class="btn glass" href="#/map">${icon('map')} Map</a></div></div>
+        <div class="dbtns">${w.drills?.length ? `<a class="btn glass" href="#/drill/${w.id}">${icon('target')} Practice drill</a>` : ''}</div></div>
       <aside class="guide" style="--cb:${g.color}">${portrait(guide)}<div><b>${guide}</b><small>${esc(g.role)}</small>${lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div></aside></div>
     </section>
     ${safe(() => questCard(w, next, qi, qi >= 0 ? states[qi] : null, { art: scene && qi >= 0 ? buildingArt(scene.places[qi][0]) : courseThumb(course.id), place: scene && qi >= 0 ? scene.places[qi] : null, village: scene?.village, href: qi >= 0 ? hrefFor(qi) : '', last: st0.last, earned: { stars, max, unlocked: nwOpen ? nw : null } }), 'The quest card')}
@@ -424,15 +427,15 @@ function worldScreen(w) {
       <div class="wpring">${levelRing(doneN, w.levels.length, { from: Math.min(seen?.done ?? doneN, doneN), celebrate })}</div>
       <div class="wpstars"><div class="wpsh">${icon('star')}<div><b><span data-count="${stars}" data-from="${Math.min(seen?.stars ?? stars, stars)}">${stars}</span>/${max}</b><small>Stars earned</small></div></div>
         <div class="dbar" role="progressbar" aria-label="Stars earned" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${stars}"><i style="width:${max ? (stars / max) * 100 : 0}%;background:var(--gold)"></i></div>
-        <p class="muted small">${stars === max ? 'Every star in this world. Perfect!' : stars ? `${max - stars} more to collect: replay levels with fewer mistakes to raise their stars.` : 'Each level has 3 stars to earn. Fewer mistakes, more stars.'}</p></div>
-      <ul class="wplegend" aria-label="Level states">
+        <p class="muted small">${stars === max ? 'Every star in this world. Perfect!' : stars ? `${max - stars} more to collect: replay quests with fewer mistakes to raise their stars.` : 'Each level has 3 stars to earn. Fewer mistakes, more stars.'}</p></div>
+      <ul class="wplegend" aria-label="Quest states">
         <li><span class="lg2 next">${icon('play')}</span>Recommended next</li><li><span class="lg2 avail">1</span>Available</li><li><span class="lg2 progress">${icon('clock')}</span>In progress</li>
         <li><span class="lg2 done">${icon('check')}</span>Completed</li><li><span class="lg2 locked">${icon('lock')}</span>Locked</li></ul>
     </section>
     <div class="wlay">
       <div class="wpathcol">${levelPath(w, w.levels, recs, states, { fresh, last: st0.last, scene })}
         ${safe(() => rewardRow(w, { ...rw, medalHTML: medal(explorer), opening: celebrate }), 'The world reward')}</div>
-      <aside class="lpanel" aria-live="polite" aria-label="Level details"><button class="icon-btn lpclose" aria-label="Close level details">${icon('close')}</button><div class="lpbody">${panel(pick)}</div></aside>
+      <aside class="lpanel" aria-live="polite" aria-label="Quest details"><button class="icon-btn lpclose" aria-label="Close quest details">${icon('close')}</button><div class="lpbody">${panel(pick)}</div></aside>
     </div>`;
   bindTop(); countUp(root);
   const lp = root.querySelector('.lpanel'), body = lp.querySelector('.lpbody'), nodes = [...root.querySelectorAll('.lvn[data-i]')];

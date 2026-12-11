@@ -32,8 +32,8 @@ export function dialogue(world, next, doneCount) {
   const heads = (lv) => (lv?.steps || []).filter((s) => s.type === 'learn').map((s) => strip((/<h3>(.*?)<\/h3>/.exec(s.html || '') || [])[1])).filter(Boolean);
   const lines = [];
   if (!doneCount) lines.push(`Welcome to ${world.name}. ${strip(world.blurb)}`);
-  else if (next) lines.push(`Good progress: ${doneCount} of ${world.levels.length} levels done here.`);
-  else lines.push(`You've cleared every level in ${world.name}. Replay any of them for three stars, or practise with a drill.`);
+  else if (next) lines.push(`Good progress: ${doneCount} of ${world.levels.length} quests completed here.`);
+  else lines.push(`You've completed every quest in ${world.name}. Replay any of them for three stars, or practise with a drill.`);
   if (next) {
     const h = heads(next);
     lines.push(`Next up: “${strip(next.title)}”.${next.desc ? ` ${strip(next.desc)}` : ''}`);

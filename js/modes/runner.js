@@ -298,7 +298,7 @@ function play(root, world, level, opts) {
       <div class="result r2" style="--wc:${world.color}">
         <div class="rbadge ${won ? 'win' : 'lose'}">${icon(won ? (boss ? 'trophy' : 'check') : 'swords')}</div>
         <small class="rkick">${esc(world.name)} · ${esc(level.title)}</small>
-        <h2>${won ? (boss ? 'Boss defeated!' : 'Level complete!') : 'The boss won this time'}</h2>
+        <h2>${won ? (boss ? 'Boss defeated!' : 'Quest complete!') : 'The boss won this time'}</h2>
         ${won ? `<div class="stars">${[1, 2, 3].map((s) => `<span class="${s <= stars ? 'on' : ''}">★</span>`).join('')}</div>` : '<p>Review the flashcards and lessons, then come back stronger. Every attempt builds memory.</p>'}
         <div class="rstats"><div><b class="earned">+${xpGained}</b><span>XP earned</span></div><div><b>${acc === null ? '—' : acc + '%'}</b><span>first-try accuracy</span></div><div><b>${secs >= 60 ? `${Math.floor(secs / 60)}m ${secs % 60}s` : `${secs}s`}</b><span>time</span></div>${hero ? `<div><b>${hero.name}</b><span>class</span></div>` : ''}</div>
         ${won && mistakes ? `<p class="muted">${mistakes} mistake${mistakes > 1 ? 's' : ''}. Replay for 3 stars!</p>` : ''}

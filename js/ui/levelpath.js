@@ -61,14 +61,14 @@ export function levelPath(world, levels, recs, states, { fresh = new Set(), last
   const doneUpTo = recs.reduce((k, r, i) => (r?.done ? i + 1 : k), 0);
   const nodes = levels.map((l, i) => {
     const st = states[i], r = recs[i], [x, y] = pos(i), locked = st === 'locked', lp = st === 'progress' && last?.total ? ` · step ${last.step + 1} of ${last.total}` : '';
-    const label = `Level ${i + 1}: ${l.title}. ${STATUS[st]}${lp}. ${r?.stars || 0} of 3 stars.${locked ? ` Unlocks after level ${i}.` : ''}`;
+    const label = `Quest ${i + 1}: ${l.title}. ${STATUS[st]}${lp}. ${r?.stars || 0} of 3 stars.${locked ? ` Unlocks after quest ${i}.` : ''}`;
     const place = scene?.places[i];
     return `<button type="button" class="lvn ${st} ${l.type} ${x > 60 ? 'lft' : 'rgt'}${place ? ' bld' : ''}" style="left:${x}%;top:${y}px" data-i="${i}" aria-label="${esc(place ? `${place[1]}. ${label}` : label)}"${locked ? ' aria-disabled="true"' : ''}>
       ${place ? `<span class="lbld">${building(place[0])}</span>` : ''}<span class="lorb"><span class="lnum">${locked ? icon('lock') : st === 'done' || st === 'perfect' ? icon('check') : i + 1}</span><span class="ltype" title="${TYPE_NAME[l.type]}">${icon(TYPE_IC[l.type] || 'play')}</span></span>
       ${starRow(r?.stars || 0, { animate: fresh.has(l.id) })}
-      <span class="lcard"><small>Level ${i + 1} · ${place ? `${esc(place[1])} · ` : ''}${TYPE_NAME[l.type]}</small><b>${esc(l.title)}</b><em class="lst">${locked ? `${icon('lock')} Locked` : st === 'next' ? `${icon('play')} Recommended next` : st === 'progress' ? `In progress${lp}` : STATUS[st]}</em></span></button>`;
+      <span class="lcard"><small>Quest ${i + 1} · ${place ? `${esc(place[1])} · ` : ''}${TYPE_NAME[l.type]}</small><b>${esc(l.title)}</b><em class="lst">${locked ? `${icon('lock')} Locked` : st === 'next' ? `${icon('play')} Recommended next` : st === 'progress' ? `In progress${lp}` : STATUS[st]}</em></span></button>`;
   }).join('');
-  return `<div class="lpath${scene ? ' scene' : ''}" style="--wc:${world.color};height:${H}px" role="list" aria-label="Levels in ${esc(world.name)}${scene ? `, the places of ${esc(scene.village)}` : ''}">
+  return `<div class="lpath${scene ? ' scene' : ''}" style="--wc:${world.color};height:${H}px" role="list" aria-label="Quests in ${esc(world.name)}${scene ? `, the places of ${esc(scene.village)}` : ''}">
     ${scene ? sceneLayer(H) : ''}
     <svg class="lline" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" class="lbase"/><path d="${d}" class="ldone" pathLength="100" style="stroke-dasharray:${((Math.max(0, doneUpTo - 1) / Math.max(1, n - 1)) * 100).toFixed(1)} 1000"/></svg>
     ${nodes}</div>`;
@@ -77,19 +77,19 @@ export function levelPath(world, levels, recs, states, { fresh = new Set(), last
 /** The big ring: completed / total levels, with % underneath. celebrate = the world was just completed. */
 export function levelRing(done, total, { from = done, celebrate = false } = {}) {
   const p = total ? (done / total) * 100 : 0, p0 = total ? (from / total) * 100 : 0, pct = Math.round(p * 10) / 10;
-  return `<div class="lring${done === total && total ? ' full' : ''}${celebrate ? ' celebrate' : ''}" role="img" aria-label="${done} of ${total} levels completed, ${pct}%">
+  return `<div class="lring${done === total && total ? ' full' : ''}${celebrate ? ' celebrate' : ''}" role="img" aria-label="${done} of ${total} quests completed, ${pct}%">
     <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="lr-t" cx="60" cy="60" r="52"/><circle class="lr-f${done ? '' : ' zero'}" cx="60" cy="60" r="52" pathLength="100" style="--p:${p.toFixed(2)};--p0:${p0.toFixed(2)}"/></svg>
-    <div><b>${done}/${total}</b><small>Levels completed</small></div>${celebrate ? '<span class="dgburst" aria-hidden="true">' + Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg"></i>`).join('') + '</span>' : ''}</div>
-    <p class="lrpct">${pct}% of this world${done === total && total ? ' · complete!' : ''}</p>`;
+    <div><b>${done}/${total}</b><small>Quests completed</small></div>${celebrate ? '<span class="dgburst" aria-hidden="true">' + Array.from({ length: 12 }, (_, i) => `<i style="--a:${i * 30}deg"></i>`).join('') + '</span>' : ''}</div>
+    <p class="lrpct"><b>${done} of ${total} Quests Completed</b><span>${pct}% of this world${done === total && total ? ' · complete!' : ''}</span></p>`;
 }
 
 /** The information panel for one level. href = where Start/Continue goes (null when locked). */
 export function levelPanel(world, level, i, st, rec, { href = null, prev = null, last = null, place = null } = {}) {
   const m = levelMeta(level), stars = rec?.stars || 0, locked = st === 'locked';
-  const act = locked ? `<p class="lpreq">${icon('lock')} <span><b>Locked.</b> Complete Level ${i}: “${esc(prev?.title || '')}” to unlock this level.</span></p>`
+  const act = locked ? `<p class="lpreq">${icon('lock')} <span><b>Locked.</b> Complete Quest ${i}: “${esc(prev?.title || '')}” to unlock this quest.</span></p>`
     : `<a class="btn primary lpgo" href="${href}">${icon('play')} ${st === 'progress' ? `CONTINUE QUEST · step ${(last?.step || 0) + 1}` : rec?.done ? (stars < 3 ? 'Replay for more stars' : 'Replay') : 'START QUEST'}</a>`;
   const [fic, fname] = FORMAT[level.type] || ['book', 'Lesson'];
-  return `<div class="lphead" style="--wc:${world.color}">${place ? `<div class="lpplace">${building(place[0])}<span>${esc(place[1])}</span></div>` : ''}<small>Level ${i + 1} of ${world.levels.length} · ${TYPE_NAME[level.type]}</small><h3>${esc(level.title)}</h3>
+  return `<div class="lphead" style="--wc:${world.color}">${place ? `<div class="lpplace">${building(place[0])}<span>${esc(place[1])}</span></div>` : ''}<small>Quest ${i + 1} of ${world.levels.length} · ${TYPE_NAME[level.type]}</small><h3>${esc(level.title)}</h3>
       <span class="lpst ${st}">${locked ? icon('lock') : st === 'done' || st === 'perfect' ? icon('check') : icon('play')} ${STATUS[st]}${st === 'progress' && last?.total ? ` · step ${last.step + 1} of ${last.total}` : ''}</span></div>
     ${level.desc ? `<p class="lpdesc">${rich(level.desc)}</p>` : ''}
     <div class="qc-meta lpchips"><span>${icon('clock')} ~${estimateMinutes(level)} mins</span><span>${icon(fic)} ${fname}</span></div>
@@ -116,13 +116,13 @@ export function questCard(world, level, i, st, { art = '', href = '', last = nul
   if (!level) {
     return `<section class="qcard2 cleared" style="--wc:${world.color}"><div class="qc-art">${art}<span class="qc-badge">${icon('trophy')}</span></div>
       <div class="qc-body"><small>${esc(world.source || `World ${world.num}`)}</small><h3>World cleared!</h3>
-      <p class="qc-hook">You completed every level of ${esc(world.name)}.</p>
+      <p class="qc-hook">You completed every quest in ${esc(world.name)}.</p>
       <div class="qc-meta"><span>${icon('star')} ${earned.stars}/${earned.max} stars</span>${earned.unlocked ? `<span>${icon('map')} Unlocked World ${earned.unlocked.num}: ${esc(earned.unlocked.name)}</span>` : ''}</div>
       <div class="qc-btns">${earned.unlocked ? `<a class="btn primary qc-go" href="#/w/${earned.unlocked.id}">${icon('play')} GO TO WORLD ${earned.unlocked.num}</a>` : ''}${earned.stars < earned.max ? `<span class="muted small">Replay levels to collect the remaining ${earned.max - earned.stars} stars.</span>` : ''}</div></div></section>`;
   }
   const [fic, fname] = FORMAT[level.type] || ['book', 'Lesson'], cont = st === 'progress';
   return `<section class="qcard2" style="--wc:${world.color}"><div class="qc-art">${art}<span class="qc-badge" title="${fname}">${icon(fic)}</span></div>
-    <div class="qc-body">${place ? `<span class="qc-place">${esc(village)} · ${esc(place[1])}${i === 0 ? ': where every explorer gets their first briefing' : ''}</span>` : ''}<small>${i === 0 ? esc(world.source || `World ${world.num}`) : `Level ${i + 1} of ${world.levels.length} · ${esc(world.source || '')}`}</small><h3>${esc(level.title)}</h3>
+    <div class="qc-body">${place ? `<span class="qc-place">${esc(village)} · ${esc(place[1])}${i === 0 ? ': where every explorer gets their first briefing' : ''}</span>` : ''}<small>${i === 0 ? esc(world.source || `World ${world.num}`) : `Quest ${i + 1} of ${world.levels.length} · ${esc(world.source || '')}`}</small><h3>${esc(level.title)}</h3>
     <p class="qc-hook">${rich(level.desc || '')}</p>
     <div class="qc-meta"><span title="Estimated from the steps in this level">${icon('clock')} ~${estimateMinutes(level)} mins</span><span>${icon(fic)} ${fname}</span><span>${icon('star')} 3 stars to earn</span>${cont && last?.total ? `<span>${icon('play')} Step ${last.step + 1} of ${last.total}</span>` : ''}</div>
     <div class="qc-btns"><a class="btn primary qc-go" href="${href}">${icon('play')} ${cont ? 'CONTINUE QUEST' : 'START QUEST'}</a></div></div></section>`;
@@ -173,8 +173,8 @@ export function rewardRow(world, { doneN, total, explorer, at, nw, nwOpen, islan
   const clear = doneN === total, chestState = clear ? (opening ? 'opening' : 'open') : 'locked';
   const badgeLine = explorer.got ? `Earned ${at ? new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : 'earlier'}` : `Unlock by completing ${esc(world.name)}`;
   return `<section class="wreward" style="--wc:${world.color}" aria-label="World completion reward">
-    <button type="button" class="wr-chest ${chestState}" data-r="chest" aria-label="World completion reward: ${clear ? 'opened' : `locked, ${total - doneN} level${total - doneN === 1 ? '' : 's'} to go`}">
-      ${chestSVG(chestState)}<span class="wr-t"><small>World completion reward</small><b>${clear ? 'Chest opened!' : 'Treasure chest'}</b><em>${clear ? `${icon('check')} World cleared` : `${icon('lock')} ${doneN}/${total} levels · ${total - doneN} to go`}</em></span></button>
+    <button type="button" class="wr-chest ${chestState}" data-r="chest" aria-label="World completion reward: ${clear ? 'opened' : `locked, ${total - doneN} quest${total - doneN === 1 ? '' : 's'} to go`}">
+      ${chestSVG(chestState)}<span class="wr-t"><small>World completion reward</small><b>${clear ? 'Chest opened!' : 'Treasure chest'}</b><em>${clear ? `${icon('check')} World cleared` : `${icon('lock')} ${doneN} of ${total} quests · ${total - doneN} to go`}</em></span></button>
     <button type="button" class="wr-badge${explorer.got ? ' got' : ''}${explorer.got && opening ? ' pop' : ''}" data-r="badge" aria-label="Explorer badge: ${explorer.got ? 'earned' : 'locked'}">
       ${medalHTML}<span class="wr-t"><small>Badge</small><b>Explorer</b><em>${explorer.got ? icon('check') : icon('lock')} ${badgeLine}</em>${explorer.got ? '' : `<span class="dbar"><i style="width:${(doneN / total) * 100}%"></i></span>`}</span></button>
     ${nw ? `<button type="button" class="wr-next${nwOpen ? ' open' : ''}" data-r="next" aria-label="${nwOpen ? 'Now open' : 'Coming next'}: World ${nw.num}, ${esc(nw.name)}${nwOpen ? '' : ', locked'}">
@@ -187,7 +187,7 @@ export function rewardRow(world, { doneN, total, explorer, at, nw, nwOpen, islan
 export function rewardPanel(kind, world, { doneN, total, remaining, explorer, at, nw, nwOpen, island, stars, max }) {
   if (kind === 'chest') {
     const clear = doneN === total;
-    return `<div class="lphead" style="--wc:${world.color}"><small>World completion reward</small><h3>${clear ? 'Chest opened!' : 'Treasure chest'}</h3><span class="lpst ${clear ? 'done' : 'locked'}">${clear ? icon('check') : icon('lock')} ${clear ? 'Unlocked' : `${doneN}/${total} levels done`}</span></div>
+    return `<div class="lphead" style="--wc:${world.color}"><small>World completion reward</small><h3>${clear ? 'Chest opened!' : 'Treasure chest'}</h3><span class="lpst ${clear ? 'done' : 'locked'}">${clear ? icon('check') : icon('lock')} ${clear ? 'Unlocked' : `${doneN} of ${total} quests completed`}</span></div>
       <h4>${clear ? 'Rewards earned' : 'What it holds'}</h4><ul class="lpobj">
         ${nw ? `<li>${clear ? 'Unlocked' : 'Unlocks'} <b>World ${nw.num}: ${esc(nw.name)}</b></li>` : '<li>Completes the course map</li>'}
         <li>${explorer.got && !clear ? 'The <b>Explorer</b> badge (already earned in another world)' : `${clear ? 'Earned' : 'Earns'} the <b>Explorer</b> badge`}</li>
@@ -197,11 +197,11 @@ export function rewardPanel(kind, world, { doneN, total, remaining, explorer, at
   }
   if (kind === 'badge') {
     return `<div class="lphead"><small>Achievement · ${esc(explorer.rarity)}</small><h3>Explorer</h3><span class="lpst ${explorer.got ? 'done' : 'locked'}">${explorer.got ? icon('check') : icon('lock')} ${explorer.got ? `Earned ${at ? new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'earlier'}` : 'Locked'}</span></div>
-      <p class="lpdesc">${esc(explorer.desc)}. Clearing every level of any world earns it${explorer.got ? '' : `: ${esc(world.name)} is ${doneN}/${total} of the way there`}.</p>
+      <p class="lpdesc">${esc(explorer.desc)}. Completing every quest in any world earns it${explorer.got ? '' : `: ${esc(world.name)} is ${doneN}/${total} of the way there`}.</p>
       <p class="lpnote">It appears in your achievement collection on the dashboard.</p>`;
   }
   return `<div class="lphead" style="--wc:${nw.color}"><small>${nwOpen ? 'Now open' : 'Coming next'}${island ? ` · ${esc(island.name)}` : ''}</small><h3>World ${nw.num} — ${esc(nw.name)}</h3><span class="lpst ${nwOpen ? 'next' : 'locked'}">${nwOpen ? icon('play') : icon('lock')} ${nwOpen ? 'Available' : 'Locked'}</span></div>
     <p class="lpdesc">${rich(nw.blurb)}</p>${nw.source ? `<h4>Learning theme</h4><p class="lpact">${esc(nw.source)}</p>` : ''}
-    <h4>${nwOpen ? 'Levels' : 'To unlock it'}</h4><p class="lpact">${nwOpen ? `${nw.levels.length} levels waiting` : `Complete every level of ${esc(world.name)} (${total - doneN} to go).`}</p>
+    <h4>${nwOpen ? 'Quests' : 'To unlock it'}</h4><p class="lpact">${nwOpen ? `${nw.levels.length} quests waiting` : `Complete every quest in ${esc(world.name)} (${total - doneN} to go).`}</p>
     ${nwOpen ? `<a class="btn primary lpgo" href="#/w/${nw.id}">${icon('play')} Explore World ${nw.num}</a>` : `<p class="lpreq">${icon('lock')} <span>Locked until ${esc(world.name)} is cleared.</span></p>`}`;
 }

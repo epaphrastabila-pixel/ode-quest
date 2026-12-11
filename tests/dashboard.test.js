@@ -115,3 +115,11 @@ test('Basics Village: one real place per World 1 level, Town Hall first, Lightho
   for (const [k] of sc.places) assert.ok(building(k).startsWith('<svg'), k);
   assert.ok(sceneLayer(1200).includes('vscene'));
 });
+
+test('every world has a story introduction, and stories only name real worlds', async () => {
+  const { STORIES } = await import('../js/content/stories.js');
+  const ids = new Set(worlds.filter((w) => !w.comingSoon).map((w) => w.id));
+  for (const id of ids) assert.ok(STORIES[id]?.length > 40, `story for ${id}`);
+  for (const id of Object.keys(STORIES)) assert.ok(ids.has(id), `story for unknown world ${id}`);
+  for (const w of worlds) if (STORIES[w.id]) assert.ok(STORIES[w.id].length < 420, `${w.id} story is concise`);
+});

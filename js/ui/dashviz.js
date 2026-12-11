@@ -138,7 +138,7 @@ export function radar(rows) {
   return `<div class="rrgrid">${rows.map((r) => {
     const pct = r.total ? Math.round((r.done / r.total) * 100) : 0, locked = r.state === 'locked' || r.state === 'soon';
     const sub = locked ? ST[r.state] : r.state === 'avail' ? 'Ready to start' : `${ST[r.state]}${r.acc !== null ? ` · ${Math.round(r.acc * 100)}% first-try` : ''}`;
-    const tip = `<b>World ${r.w.num}: ${esc(r.w.name)}</b><br>${locked ? esc(r.need) : `${r.done} of ${r.total} levels done (${pct}%)${r.acc !== null ? `<br>${Math.round(r.acc * 100)}% of questions right first try` : '<br>No questions answered yet'}`}`;
+    const tip = `<b>World ${r.w.num}: ${esc(r.w.name)}</b><br>${locked ? esc(r.need) : `${r.done} of ${r.total} quests completed (${pct}%)${r.acc !== null ? `<br>${Math.round(r.acc * 100)}% of questions right first try` : '<br>No questions answered yet'}`}`;
     const tag = locked ? 'div' : 'a';
     return `<${tag} class="rr ${r.state}" ${locked ? 'tabindex="0"' : `href="#/w/${r.w.id}"`} style="--wc:${r.w.color}" data-tip="${esc(tip)}">
       <span class="rring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle class="rr-t" cx="32" cy="32" r="27"/><circle class="rr-f${locked || !pct ? ' zero' : ''}" cx="32" cy="32" r="27" pathLength="100" style="--p:${locked ? 0 : pct}"/></svg>
@@ -187,7 +187,7 @@ export function miniMap(m, info, { next = null, lastIsland = null, fresh = new S
   const bridges = m.dests.slice(1).map((d, i) => { const a = m.dests[i], open = !['locked', 'soon'].includes(info(d.world).state); return `<path class="mbr${open ? '' : ' off'}" d="M${a.x} ${a.y}Q${(a.x + d.x) / 2} ${Math.min(a.y, d.y) - 90} ${d.x} ${d.y}"/>`; }).join('');
   const dests = m.dests.map((d) => {
     const w = d.world, f = info(w), st = f.state, isNext = next && next.id === w.id, locked = st === 'locked' || st === 'soon';
-    const tip = `<b>World ${w.num}: ${esc(w.name)}</b><br>${esc(d.island.name)}<br>${locked ? (st === 'soon' ? 'Coming soon' : 'Locked: clear the world before it') : `${f.done}/${f.total} levels · ★ ${f.stars}/${f.max}`}${isNext ? '<br><b>Recommended next</b>' : ''}`;
+    const tip = `<b>World ${w.num}: ${esc(w.name)}</b><br>${esc(d.island.name)}<br>${locked ? (st === 'soon' ? 'Coming soon' : 'Locked: clear the world before it') : `${f.done} of ${f.total} quests · ★ ${f.stars}/${f.max}`}${isNext ? '<br><b>Recommended next</b>' : ''}`;
     const glyph = st === 'done' || st === 'perfect' ? '✓' : locked ? '' : w.num;
     return `<a href="#/map" class="md ${st}${isNext ? ' next' : ''}${isNew && isNext ? ' first' : ''}" data-tip="${esc(tip)}" aria-label="World ${w.num}: ${esc(w.name)}">
       ${isNext ? `<circle class="mdpulse" cx="${d.x}" cy="${d.y}" r="34"/>` : ''}

@@ -86,7 +86,7 @@ export function runMap(root, ctx) {
     <button class="actl tr" data-p="inv" aria-label="Rewards and inventory">${icon('bag')}</button>
     <button class="actl bl" data-p="set" aria-label="Map settings">${icon('settings')}</button>
     <button class="actl br" data-p="jour" aria-label="Learning journal">${icon('journal')}</button>
-    <button class="aback" hidden>${icon('back')} Back to world map</button>
+    <button class="aback" hidden>${icon('map')} Show all islands</button>
     <div class="azoom"><button data-z="1" aria-label="Zoom in">+</button><button data-z="-1" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">${icon('compass')}</button></div>
     <aside class="apanel" role="dialog" aria-modal="false" hidden><button class="aclose" aria-label="Close">${icon('close')}</button><div class="abody"></div></aside>
   </div>`;
@@ -101,6 +101,9 @@ export function runMap(root, ctx) {
   const reset = () => { const vw = view.clientWidth, vh = view.clientHeight; fit = Math.max(vw / m.w, vh / m.h); s = fit; x = vw / 2 - m.start[0] * s; y = vh / 2 - m.start[1] * s; apply(); };
   const focusOn = (px, py) => { x = view.clientWidth / 2 - px * s; y = view.clientHeight / 2 - py * s; apply(); };
   reset();
+  // coming back from a world: centre on it and mark it, so the student keeps their place on the map
+  const here = ctx.focusWorld && m.dests.find((d) => d.world.id === ctx.focusWorld);
+  if (here) { focusOn(here.x, here.y); map.querySelector(`.adest[data-w="${here.world.id}"]`)?.classList.add('here'); }
   const ro = new ResizeObserver(() => { const old = fit; fit = Math.max(view.clientWidth / m.w, view.clientHeight / m.h); s *= fit / old; apply(); }); ro.observe(view);
   const pts = new Map(); let moved = 0, pinch = 0;
   view.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
@@ -118,7 +121,7 @@ export function runMap(root, ctx) {
 
   // ---- tooltip
   const showTip = (el, html) => { tip.innerHTML = html; tip.hidden = false; const r = el.getBoundingClientRect(), mr = map.getBoundingClientRect(); tip.style.left = `${Math.min(mr.width - 230, Math.max(8, r.left - mr.left + r.width / 2 - 110))}px`; tip.style.top = `${Math.max(8, r.top - mr.top - tip.offsetHeight - 8)}px`; };
-  const tipFor = (el) => { if (el.dataset.w) { const w = course.worlds.find((v) => v.id === el.dataset.w), f = info(w); return `<b>World ${w.num}: ${esc(w.name)}</b><br>${label[f.state]}${f.max ? ` · ★ ${f.stars}/${f.max} · ${f.done}/${w.levels.length} levels` : ''}`; } const s2 = m.islands.find((v) => v.id === el.dataset.is); return `<b>${esc(s2.name)}</b><br>${s2.worlds.length} world${s2.worlds.length > 1 ? 's' : ''}`; };
+  const tipFor = (el) => { if (el.dataset.w) { const w = course.worlds.find((v) => v.id === el.dataset.w), f = info(w); return `<b>World ${w.num}: ${esc(w.name)}</b><br>${label[f.state]}${f.max ? ` · ★ ${f.stars}/${f.max} · ${f.done} of ${w.levels.length} quests` : ''}`; } const s2 = m.islands.find((v) => v.id === el.dataset.is); return `<b>${esc(s2.name)}</b><br>${s2.worlds.length} world${s2.worlds.length > 1 ? 's' : ''}`; };
   map.querySelectorAll('.adest,.aisl').forEach((el) => { el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') showTip(el, tipFor(el)); }); el.addEventListener('pointerleave', () => { tip.hidden = true; }); el.addEventListener('focus', () => showTip(el, tipFor(el))); el.addEventListener('blur', () => { tip.hidden = true; }); });
 
   // ---- panels
@@ -132,11 +135,11 @@ export function runMap(root, ctx) {
     const prev = course.worlds[w.num - 2];
     let act;
     if (f.state === 'soon') act = '<p class="awarn">This world is coming soon. It is not playable yet.</p>';
-    else if (f.state === 'locked') act = `<p class="awarn">🔒 To unlock: finish the last level of <b>World ${prev.num}: ${esc(prev.name)}</b> (${esc(prev.levels[prev.levels.length - 1].title)}).</p>${worldUnlocked(prev) ? `<a class="btn primary" href="#/w/${prev.id}">Go to World ${prev.num}</a>` : ''}`;
+    else if (f.state === 'locked') act = `<p class="awarn">🔒 To unlock: finish the last quest of <b>World ${prev.num}: ${esc(prev.name)}</b> (${esc(prev.levels[prev.levels.length - 1].title)}).</p>${worldUnlocked(prev) ? `<a class="btn primary" href="#/w/${prev.id}">Go to World ${prev.num}</a>` : ''}`;
     else act = `<div class="abtns">${f.next ? `<a class="btn primary" href="#/play/${f.next.id}">${f.done ? '▶ Continue' : '▶ Start'}: ${esc(f.next.title)}</a>` : ''}<a class="btn ghost" href="#/w/${w.id}">Open world</a>${w.drills?.length ? `<a class="btn ghost" href="#/drill/${w.id}">🎲 Practice drill</a>` : ''}</div>`;
     open(`<div class="ahead" style="--wc:${w.color}"><span>${w.icon}</span><div><small>World ${w.num} · ${label[f.state]}</small><h2>${esc(w.name)}</h2></div></div>
       <p>${esc(w.blurb)}</p>
-      <div class="astats"><div><b>${w.levels.length}</b><span>levels</span></div><div><b>${f.done}</b><span>completed</span></div><div><b>${f.stars}/${f.max}</b><span>stars</span></div></div>
+      <div class="astats"><div><b>${w.levels.length}</b><span>quests</span></div><div><b>${f.done}</b><span>completed</span></div><div><b>${f.stars}/${f.max}</b><span>stars</span></div></div>
       <div class="dbar"><i style="width:${f.max ? (f.stars / f.max) * 100 : 0}%"></i></div>
       <p class="small muted">Activities: ${types || '—'}</p>${act}`);
   };
@@ -184,6 +187,7 @@ export function runMap(root, ctx) {
         onIsland: (s2) => islandPanel(s2), onWorld: (w) => worldPanel(w), onFocus: (s2) => { back.hidden = !s2; } });
       view.remove(); map.classList.add('is3d');
       v3.querySelectorAll('.adest').forEach((b) => { b.onclick = () => worldPanel(course.worlds.find((w) => w.id === b.dataset.w)); });
+      if (here) { api3.focus(here.island.id); v3.querySelector(`.adest[data-w="${here.world.id}"]`)?.classList.add('here'); }
       return api3;
     } catch (e) { v3.remove(); api3 = null; console.warn('3D map unavailable, using 2D', e); return null; }
   })();

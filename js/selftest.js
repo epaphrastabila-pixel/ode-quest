@@ -67,6 +67,7 @@ async function playLevel(host, world, level) {
   while (!finished && guard++ < 400) {
     await tick(2);
     const step = root.__step;
+    const pick = root.querySelector('.heropick .hero'); if (pick) { pick.click(); continue; }
     const res = root.querySelector('.result');
     if (res) {
       const stars = res.querySelectorAll('.stars .on').length;
@@ -232,6 +233,28 @@ export async function selftest({ route } = {}) {
     } catch (e) { log.push(`exception: ${e.message}`); }
     root.remove();
     rows.push({ id: `map-${c.id}`, title: 'Adventure map', steps: 0, stars: log.length ? 0 : 3, log });
+  }
+  // boss arena: class perks, lifelines, results screen
+  if (!only) {
+    const log = [], root = document.createElement('div'); host.appendChild(root);
+    try {
+      const w = courses[0].worlds.find((x) => x.levels.some((l) => l.type === 'boss' && l.steps.some((st) => st.type === 'mcq'))), lv = w.levels.find((l) => l.type === 'boss');
+      runLevel(root, w, lv, { onExit: () => {}, onDone: () => {}, course: courses[0], allWorlds: courses[0].worlds, unlockedIds: () => [] });
+      if (root.querySelectorAll('.heropick .hero').length !== 3) log.push('class picker missing');
+      root.querySelector('.hero[data-h=knight]').click(); await tick(5);
+      if (!root.querySelector('.hpt')?.textContent.startsWith(`${(lv.hearts || 3) + 1} /`)) log.push(`knight extra heart missing: ${root.querySelector('.hpt')?.textContent}`);
+      let guard = 0;
+      while (root.__step?.type !== 'mcq' && guard++ < 40) { const b = root.querySelector('.fbbtns .btn.primary'); if (!b) break; if (b.classList.contains('check')) answer(root, root.__step, true); b.click(); await tick(2); const c2 = root.querySelector('.fbbtns .btn.primary:not(.check)'); if (c2) { c2.click(); await tick(2); } }
+      if (root.__step?.type === 'mcq') {
+        const f = root.querySelector('.ll[data-l=fifty]'); if (f.disabled) log.push('50/50 disabled on mcq'); f.click(); await tick(2);
+        if (root.querySelectorAll('.opt.gone').length !== Math.min(2, root.__step.options.length - 1)) log.push('50/50 did not remove two wrong options');
+        if (root.querySelector(`.opt.gone[data-i="${root.__step.answer}"]`)) log.push('50/50 removed the right answer');
+        if (!f.disabled) log.push('50/50 usable twice');
+      } else log.push(`never reached an mcq (stuck on ${root.__step?.type})`);
+      root.querySelector('.quit').click();
+    } catch (e) { log.push(`exception: ${e.message}`); }
+    root.remove();
+    rows.push({ id: 'boss-arena', title: 'Boss arena', steps: 0, stars: log.length ? 0 : 3, log });
   }
   // 3D map smoke test (only where this browser has WebGL; otherwise the 2D fallback above is what users get)
   if (!only) {

@@ -5,6 +5,35 @@ import { STEP_TYPES, resolveStep } from './steps.js';
 import { sfx } from '../engine/sfx.js';
 import { icon } from '../ui/icons.js';
 import { TUTOR_ENABLED } from '../net/tutor.js';
+import { badges } from '../engine/badges.js';
+
+const HEROES = {
+  knight: { name: 'Knight', trait: 'Persistence', perk: 'One extra heart.', color: '#3b82f6', svg: '<path d="M30 8l18 7v15c0 12-8 20-18 24C20 50 12 42 12 30V15z" fill="currentColor"/><path d="M30 16v30M21 26h18" stroke="#fff" stroke-width="4"/>' },
+  mage: { name: 'Mage', trait: 'Reasoning', perk: 'One extra hint lifeline.', color: '#8b5cf6', svg: '<path d="M30 4l6 16 16 2-12 10 4 16-14-9-14 9 4-16L8 22l16-2z" fill="currentColor"/>' },
+  archer: { name: 'Archer', trait: 'Precision', perk: 'Streaks earn ×1.5 XP.', color: '#10b981', svg: '<circle cx="30" cy="30" r="22" fill="none" stroke="currentColor" stroke-width="5"/><circle cx="30" cy="30" r="12" fill="none" stroke="currentColor" stroke-width="5"/><circle cx="30" cy="30" r="4" fill="currentColor"/>' },
+};
+const EMBLEM = {
+  math251: '<path d="M6 40C14 10 26 10 32 24s18 14 26-14" stroke="currentColor" stroke-width="3" fill="none"/><path d="M6 44h54M8 6v40" stroke="currentColor" stroke-width="1.5" opacity=".5"/>',
+  coe253: '<path d="M10 12h16a14 14 0 0 1 0 28H10z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M2 18h8M2 34h8M40 26h14" stroke="currentColor" stroke-width="3"/>',
+  coe281: '<path d="M20 12L8 26l12 14M44 12l12 14-12 14M36 8l-8 36" stroke="currentColor" stroke-width="3.5" fill="none" stroke-linecap="round"/>',
+  ee271: '<path d="M4 26h18M42 26h18" stroke="currentColor" stroke-width="3"/><path d="M22 12v28l20-14z" fill="currentColor"/><path d="M42 12v28" stroke="currentColor" stroke-width="3.5"/>',
+};
+function foeSVG(title, color) {
+  let r = 0; for (const c of title) r = (r * 31 + c.charCodeAt(0)) >>> 0; const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const spikes = 5 + Math.floor(rnd() * 4), pts = Array.from({ length: spikes * 2 }, (_, i) => { const a = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2, d = i % 2 ? 26 : 40 + rnd() * 6; return `${(50 + Math.cos(a) * d).toFixed(1)},${(52 + Math.sin(a) * d).toFixed(1)}`; }).join(' ');
+  return `<svg class="foe" viewBox="0 0 100 100" aria-hidden="true"><defs><radialGradient id="fg${spikes}" cx=".4" cy=".35"><stop offset="0" stop-color="#fff" stop-opacity=".5"/><stop offset="1" stop-color="${color}"/></radialGradient></defs>
+    <polygon points="${pts}" fill="${color}" opacity=".35"/><circle cx="50" cy="52" r="27" fill="url(#fg${spikes})"/><path d="M36 46l10 4M64 46l-10 4" stroke="#1a1030" stroke-width="3" stroke-linecap="round"/><circle cx="41" cy="54" r="4" fill="#1a1030"/><circle cx="59" cy="54" r="4" fill="#1a1030"/><circle cx="42" cy="53" r="1.3" fill="#fff"/><circle cx="60" cy="53" r="1.3" fill="#fff"/><path d="M42 66q8-5 16 0" stroke="#1a1030" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+}
+function confetti(host) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('static')) return;
+  const c = document.createElement('canvas'); c.className = 'confetti'; host.appendChild(c);
+  const W = (c.width = innerWidth), H = (c.height = innerHeight), g = c.getContext('2d'); if (!g) return;
+  const cols = ['#6d5dfc', '#14b8a6', '#e9b949', '#10b981', '#f472b6'];
+  const P = Array.from({ length: 120 }, () => ({ x: W / 2 + (Math.random() - 0.5) * 120, y: H * 0.35, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 14 - 4, r: Math.random() * 6, c: cols[Math.floor(Math.random() * 5)], s: 4 + Math.random() * 5 }));
+  const t0 = performance.now();
+  const f = (t) => { const k = (t - t0) / 1500; if (k > 1 || !c.isConnected) { c.remove(); return; } g.clearRect(0, 0, W, H); g.globalAlpha = 1 - k * k; for (const p of P) { p.x += p.vx; p.y += p.vy; p.vy += 0.45; p.r += 0.2; g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); g.restore(); } requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const strip = (h) => String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
@@ -29,11 +58,28 @@ const isFormula = (t) => /\$|\\\(|\\\[|=/.test(t || '');
 const shuffle = (a) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const TYPE_ICON = { quest: '📖', puzzle: '🧩', sim: '🔬', mission: '🕵️', boss: '👹', project: '🛠️', lab: '🧪' };
 
-export function runLevel(root, world, level, { onExit, onDone, course }) {
+export function runLevel(root, world, level, opts) {
+  const boss0 = level.type === 'boss';
+  if (boss0 && !opts.hero) {
+    root.innerHTML = `<div class="heropick" style="--wc:${world.color}"><button class="icon-btn quit" title="Back">✕</button>
+      <small>Boss battle · ${esc(world.name)}</small><h2>${esc(level.title.replace('BOSS: ', ''))}</h2><p class="muted">Choose how you fight. Every class answers the same questions; each has one advantage.</p>
+      <div class="heroes">${Object.entries(HEROES).map(([k, h]) => `<button class="hero" data-h="${k}" style="--hc:${h.color}"><svg viewBox="0 0 60 60" aria-hidden="true">${h.svg}</svg><b>${h.name}</b><small>${h.trait}</small><span>${h.perk}</span></button>`).join('')}</div>
+      <p class="small muted">${level.steps.length} questions · ${level.hearts || 3} hearts · ${level.time || 90} s per question · lifelines: 50/50, +15 s, hint</p></div>`;
+    root.querySelector('.quit').onclick = () => opts.onExit();
+    root.querySelectorAll('.hero').forEach((b) => { b.onclick = () => runLevel(root, world, level, { ...opts, hero: b.dataset.h }); });
+    return;
+  }
+  return play(root, world, level, opts);
+}
+
+function play(root, world, level, opts) {
+  let { onExit, onDone, course } = opts;
+  const hero = HEROES[opts.hero] || null, beforeBadges = opts.allWorlds ? badges(store.get(), opts.allWorlds).filter((b) => b.got).map((b) => b.title) : [], beforeOpen = opts.unlockedIds?.() || [];
   const t0 = Date.now();
   const boss = level.type === 'boss';
   const steps = (boss ? shuffle(level.steps) : level.steps).map((s) => resolveStep(s));
-  const maxHearts = level.hearts || 3;
+  const maxHearts = (level.hearts || 3) + (opts.hero === 'knight' ? 1 : 0);
+  const life = { fifty: 1, time: 1, hint: opts.hero === 'mage' ? 2 : 1 }; let left = 0, streak = 0, firstRight = 0, graded = 0;
   const qs = new URLSearchParams(location.search);
   let idx = qs.has('preview') ? Math.min(+qs.get('step') || 0, steps.length - 1) : 0, hearts = maxHearts, mistakes = 0, xpGained = 0, timer = null, finished = false;
 
@@ -52,7 +98,10 @@ export function runLevel(root, world, level, { onExit, onDone, course }) {
         <div class="hud"></div>
         ${ws ? `<button class="icon-btn wstog" data-t="l" aria-label="Lesson outline">${icon('layers')}</button><button class="icon-btn wstog" data-t="r" aria-label="Study helper">${icon('hint')}</button>` : ''}
       </header>
-      ${boss ? `<div class="boss-banner"><div class="boss-face">👹</div><div><b>${level.title.replace('BOSS: ', '')}</b><div class="boss-hp"><div></div></div></div></div>` : ''}
+      ${boss ? `<div class="arena2"><div class="fighter me" style="--hc:${hero?.color || '#3b82f6'}"><svg viewBox="0 0 60 60" aria-hidden="true">${hero?.svg || HEROES.knight.svg}</svg><div><b>You · ${hero?.name || 'Hero'}</b><div class="hp"><i class="hph"></i></div><small class="hpt"></small></div></div>
+        <div class="vs"><svg viewBox="0 0 64 52" aria-hidden="true">${EMBLEM[course?.id] || EMBLEM.math251}</svg><span class="clock"></span></div>
+        <div class="fighter foeb"><div><b>${esc(level.title.replace('BOSS: ', ''))}</b><div class="hp foe-hp"><i class="hpf"></i></div><small class="hpft"></small></div>${foeSVG(level.title, world.color)}</div></div>
+        <div class="lifelines"><button class="ll" data-l="fifty">50/50</button><button class="ll" data-l="time">+15 s</button><button class="ll" data-l="hint">Hint</button></div>` : ''}
       ${ws ? `<div class="wsgrid"><aside class="wsl" aria-label="Lesson outline">
           ${goals.length ? `<section><h4>${icon('target')} Objectives</h4><ul class="wsgoals">${goals.map((g) => `<li>${esc(g)}</li>`).join('')}</ul></section>` : ''}
           <section><h4>${icon('layers')} Sections</h4><ol class="wssteps"></ol></section>
@@ -99,23 +148,35 @@ export function runLevel(root, world, level, { onExit, onDone, course }) {
   document.addEventListener('keydown', keyHandler);
   const cleanup = () => { document.removeEventListener('keydown', keyHandler); stopTimer(); };
   const exitOrig = onExit; onExit = () => { cleanup(); exitOrig(); };
+  void onDone;
 
   let cur = null, attempts = 0;
 
   function drawHud() {
     $('.fill').style.width = `${(idx / steps.length) * 100}%`;
     if (boss) {
-      hud.innerHTML = `<span class="hearts">${'❤️'.repeat(hearts)}${'🖤'.repeat(maxHearts - hearts)}</span><span class="clock"></span>`;
-      const hp = root.querySelector('.boss-hp div'); if (hp) hp.style.width = `${100 - (idx / steps.length) * 100}%`;
+      hud.innerHTML = `<span class="hearts">${'❤️'.repeat(Math.max(0, hearts))}${'🖤'.repeat(Math.max(0, maxHearts - hearts))}</span>`;
+      $('.hph').style.width = `${(hearts / maxHearts) * 100}%`; $('.hpt').textContent = `${hearts} / ${maxHearts} hearts`;
+      $('.hpf').style.width = `${100 - (idx / steps.length) * 100}%`; $('.hpft').textContent = `${steps.length - idx} / ${steps.length} HP`;
+      root.querySelectorAll('.ll').forEach((b) => { const k = b.dataset.l, st = steps[idx]; b.disabled = !life[k] || !cur || cur.auto || answeredNow || (k === 'fifty' && !cur.eliminate) || (k === 'hint' && !st?.hint && !cur.eliminate); b.dataset.n = life[k]; });
     } else hud.innerHTML = `<span class="xp-chip">+${xpGained} XP</span>`;
   }
 
+  let tickShow = () => {}, answeredNow = false;
+  root.querySelectorAll('.ll').forEach((b) => { b.onclick = () => {
+    const k = b.dataset.l; if (!life[k] || !cur) return; life[k]--;
+    if (k === 'fifty') cur.eliminate?.(2);
+    if (k === 'time') { left += 15; tickShow(); }
+    if (k === 'hint') { const st = steps[idx]; if (st.hint) { fb.className = 'fb warn'; fbmsg.innerHTML = `<div class="fbt">Hint</div><div class="fbx">${rich(st.hint)}</div>`; } else cur.eliminate?.(1); }
+    sfx('right'); drawHud();
+  }; });
   function stopTimer() { if (timer) clearInterval(timer); timer = null; }
   function startTimer() {
     stopTimer(); if (!boss) return;
-    let left = level.time || 90;
-    const show = () => { const c = hud.querySelector('.clock'); if (c) { c.textContent = `⏱ ${left}s`; c.classList.toggle('low', left <= 10); } };
+    left = level.time || 90;
+    const show = () => { const c = root.querySelector('.clock'); if (c) { c.textContent = `⏱ ${left}s`; c.classList.toggle('low', left <= 10); } };
     show();
+    tickShow = show;
     timer = setInterval(() => { left--; show(); if (left <= 0) { stopTimer(); judge({ ok: false, msg: '⏱ Time is up!' }); } }, 1000);
   }
 
@@ -136,7 +197,7 @@ export function runLevel(root, world, level, { onExit, onDone, course }) {
     if (idx >= steps.length) return finish(true);
     const step = steps[idx];
     root.__step = step; // used by the self-test
-    attempts = 0; answered = false; hintShown = false;
+    attempts = 0; answered = false; hintShown = false; answeredNow = false;
     fb.className = 'fb'; fbmsg.innerHTML = '';
     cur = STEP_TYPES[step.type](step, ctx);
     stage.innerHTML = ''; stage.appendChild(cur.el);
@@ -145,6 +206,7 @@ export function runLevel(root, world, level, { onExit, onDone, course }) {
     else { buttons([['Check', check, 'primary check']]); ctx.ready(step.type === 'fit' || step.type === 'sim' || step.type === 'lab'); }
     requestAnimationFrame(() => cur.after?.());
     if (!cur.auto) startTimer();
+    if (boss) drawHud();
     const saved = [...fbbtns.childNodes]; restore = () => { if (!answered) fbbtns.replaceChildren(...saved); else fbbtns.replaceChildren(...lastBtns); };
     side();
   }
@@ -159,12 +221,16 @@ export function runLevel(root, world, level, { onExit, onDone, course }) {
   function judge(res) {
     stopTimer();
     const step = steps[idx];
-    attempts++;
-    if (attempts === 1) store.record(world.id, res.ok);
+    attempts++; answeredNow = true;
+    if (attempts === 1) { store.record(world.id, res.ok); graded++; if (res.ok) firstRight++; }
     cur.lock?.();
+    stage.classList.remove('glow-good', 'glow-bad'); void stage.offsetWidth; stage.classList.add(res.ok ? 'glow-good' : 'glow-bad');
     if (res.ok) {
       sfx('right');
-      const gain = attempts === 1 ? 10 : 5; xpGained += gain; store.addXP(gain); drawHud();
+      streak = attempts === 1 ? streak + 1 : 0;
+      const gain = Math.round((attempts === 1 ? 10 : 5) * (opts.hero === 'archer' && streak >= 2 ? 1.5 : 1)); xpGained += gain; store.addXP(gain); drawHud();
+      stage.insertAdjacentHTML('beforeend', `<span class="xppop">+${gain} XP${opts.hero === 'archer' && streak >= 2 ? ' · streak ×1.5' : ''}</span>`);
+      if (boss) { const f = root.querySelector('.foeb'); f?.classList.remove('hit'); void f?.offsetWidth; f?.classList.add('hit'); }
       fb.className = 'fb good';
       fbmsg.innerHTML = `<div class="fbt">✅ ${['Correct!', 'Nice!', 'Spot on!', 'Brilliant!'][Math.floor(Math.random() * 4)]} <small>+${gain} XP</small></div>${step.explain && step.type !== 'fit' && step.type !== 'sim' ? `<div class="fbx">${rich(step.explain)}</div>` : step.explain ? `<div class="fbx">${rich(step.explain)}</div>` : ''}`;
       if (step.trail) addTrail(step.trail);
@@ -173,9 +239,10 @@ export function runLevel(root, world, level, { onExit, onDone, course }) {
       return;
     }
     sfx('wrong');
-    mistakes++;
+    mistakes++; streak = 0;
     if (boss) {
       hearts--; drawHud();
+      { const f = root.querySelector('.fighter.me'); f?.classList.remove('hit'); void f?.offsetWidth; f?.classList.add('hit'); }
       cur.reveal?.();
       fb.className = 'fb bad';
       fbmsg.innerHTML = `<div class="fbt">💥 Ouch! You lost a heart.</div>${res.msg ? `<div class="fbx">${rich(res.msg)}</div>` : ''}<div class="fbx"><b>Answer:</b> ${cur.answer}</div>${step.explain ? `<div class="fbx">${rich(step.explain)}</div>` : ''}`;
@@ -184,9 +251,11 @@ export function runLevel(root, world, level, { onExit, onDone, course }) {
       return;
     }
     fb.className = 'fb bad';
-    fbmsg.innerHTML = `<div class="fbt">❌ Not quite.</div>${res.msg ? `<div class="fbx">💡 ${rich(res.msg)}</div>` : ''}`;
+    fbmsg.innerHTML = `<div class="fbt">Not quite. Here's why</div>${res.msg ? `<div class="fbx">${rich(res.msg)}</div>` : '<div class="fbx">Check your working against the lesson, then try again.</div>'}`;
+    const learnBefore = ws ? steps.slice(0, idx).map((x, i) => (x.type === 'learn' ? i : -1)).filter((i) => i >= 0).pop() : undefined;
     const list = [['Try again', () => { fb.className = 'fb'; fbmsg.innerHTML = ''; cur.reset?.(); buttons([['Check', check, 'primary check']]); ctx.ready(step.type !== 'mcq'); }, 'primary']];
     if (attempts >= 2) list.unshift(['Show me', () => revealAnswer(step), 'ghost']);
+    if (learnBefore !== undefined) list.unshift(['Review the lesson', () => review(learnBefore), 'ghost']);
     buttons(list);
   }
 
@@ -211,24 +280,37 @@ export function runLevel(root, world, level, { onExit, onDone, course }) {
     cleanup();
     let stars = 0;
     if (won) {
-      stars = boss ? hearts : mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
+      stars = boss ? Math.min(3, hearts) : mistakes === 0 ? 3 : mistakes <= 2 ? 2 : 1;
       const bonus = boss ? 50 : 20; xpGained += bonus; store.addXP(bonus);
       store.completeLevel(level.id, stars, (Date.now() - t0) / 1000);
       sfx('win');
     } else sfx('lose');
+    const secs = Math.round((Date.now() - t0) / 1000), acc = graded ? Math.round((firstRight / graded) * 100) : null;
+    const newBadges = opts.allWorlds ? badges(store.get(), opts.allWorlds).filter((b) => b.got && !beforeBadges.includes(b.title)) : [];
+    const newOpen = (opts.unlockedIds?.() || []).filter((id) => !beforeOpen.includes(id)).map((id) => opts.allWorlds.find((w) => w.id === id)).filter(Boolean);
+    const li = world.levels.indexOf(level), nextL = world.levels[li + 1], nextW = newOpen[0];
+    const nextHref = won ? (nextL ? `#/play/${nextL.id}` : nextW ? `#/w/${nextW.id}` : null) : null;
     root.innerHTML = `
-      <div class="result" style="--wc:${world.color}">
-        <div class="big">${won ? (boss ? '🏆' : TYPE_ICON[level.type]) : '💀'}</div>
+      <div class="result r2" style="--wc:${world.color}">
+        <div class="rbadge ${won ? 'win' : 'lose'}">${icon(won ? (boss ? 'trophy' : 'check') : 'swords')}</div>
+        <small class="rkick">${esc(world.name)} · ${esc(level.title)}</small>
         <h2>${won ? (boss ? 'Boss defeated!' : 'Level complete!') : 'The boss won this time'}</h2>
         ${won ? `<div class="stars">${[1, 2, 3].map((s) => `<span class="${s <= stars ? 'on' : ''}">★</span>`).join('')}</div>` : '<p>Review the flashcards and lessons, then come back stronger. Every attempt builds memory.</p>'}
-        <p class="earned">+${xpGained} XP</p>
+        <div class="rstats"><div><b class="earned">+${xpGained}</b><span>XP earned</span></div><div><b>${acc === null ? '—' : acc + '%'}</b><span>first-try accuracy</span></div><div><b>${secs >= 60 ? `${Math.floor(secs / 60)}m ${secs % 60}s` : `${secs}s`}</b><span>time</span></div>${hero ? `<div><b>${hero.name}</b><span>class</span></div>` : ''}</div>
         ${won && mistakes ? `<p class="muted">${mistakes} mistake${mistakes > 1 ? 's' : ''}. Replay for 3 stars!</p>` : ''}
+        ${newBadges.length ? `<div class="rnew"><h3>${icon('trophy')} New achievement${newBadges.length > 1 ? 's' : ''}</h3>${newBadges.map((b) => `<div class="rchip">${icon(b.icon)}<b>${esc(b.title)}</b><span>${esc(b.desc)} · ${b.rarity}</span></div>`).join('')}</div>` : ''}
+        ${newOpen.length ? `<div class="rnew"><h3>${icon('map')} Unlocked</h3>${newOpen.map((w) => `<div class="rchip">${w.icon}<b>World ${w.num}: ${esc(w.name)}</b><span>Now open on the map</span></div>`).join('')}</div>` : ''}
+        ${nextHref ? `<p class="rnext">Next: <b>${esc(nextL ? nextL.title : `World ${nextW.num}: ${nextW.name}`)}</b></p>` : ''}
         <div class="rbtns">
           <button class="btn ghost again">${won ? 'Replay' : 'Try again'}</button>
-          <button class="btn primary cont">Continue</button>
+          <a class="btn ghost" href="#/map">${icon('map')} Back to map</a>
+          ${nextHref ? `<a class="btn ghost" href="#/w/${world.id}">World</a><a class="btn primary nextb" href="${nextHref}">Next ${icon('play')}</a>` : ''}
+          <button class="btn ${nextHref ? 'ghost' : 'primary'} cont">${nextHref ? 'Done' : 'Continue'}</button>
         </div>
       </div>`;
-    root.querySelector('.again').onclick = () => runLevel(root, world, level, { onExit: exitOrig, onDone });
+    if (won) confetti(root.querySelector('.r2'));
+    root.querySelector('.again').onclick = () => runLevel(root, world, level, { ...opts, onExit: exitOrig, hero: null });
+    root.querySelectorAll('.r2 a').forEach((a2) => a2.addEventListener('click', () => { try { opts.onLeave?.(); } catch { /* ignore */ } }));
     root.querySelector('.cont').onclick = () => onDone(won);
   }
 

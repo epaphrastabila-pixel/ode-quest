@@ -52,6 +52,8 @@ function mcq(step, ctx) {
       return { ok, msg: ok ? null : step.why?.[sel] };
     },
     reveal() { btnFor(step.answer)?.classList.add('right'); el.classList.add('locked'); },
+    /** lifelines: hide wrong options (n = how many to remove) */
+    eliminate(n) { const wrong = btns.filter((b) => +b.dataset.i !== step.answer && !b.disabled).sort(() => Math.random() - 0.5).slice(0, n); wrong.forEach((b) => { b.disabled = true; b.classList.add('gone'); b.classList.remove('sel'); if (sel === +b.dataset.i) { sel = null; ctx.ready(false); } }); return wrong.length; },
     lock() { el.classList.add('locked'); },
     reset() { el.classList.remove('locked'); btns.forEach((x) => x.classList.remove('sel', 'wrong')); sel = null; ctx.ready(false); },
     answer: rich(step.options[step.answer]),

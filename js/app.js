@@ -40,6 +40,7 @@ function nextLevel() {
 const dueCount = () => unlockedWorlds().flatMap((w) => w.flashcards).filter((c) => store.isDue(c.id)).length;
 
 // ---- router ----
+const levelOpts = () => ({ course, allWorlds: courses.flatMap((c) => c.worlds), unlockedIds: () => course.worlds.filter((w) => worldUnlocked(w)).map((w) => w.id), onLeave: syncPlayer });
 function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
 window.addEventListener('hashchange', route);
 
@@ -55,13 +56,13 @@ function route() {
     if (!w || !w.drills?.length || !worldUnlocked(w)) return go('#/');
     const n = 10, steps = Array.from({ length: n }, (_, i) => w.drills[i % w.drills.length]).sort(() => Math.random() - 0.5);
     const level = { id: `${w.id}-drill`, type: 'quest', title: `Practice drill: ${w.name}`, steps };
-    return runLevel(root, w, level, { onExit: () => go(`#/w/${w.id}`), onDone: () => { syncPlayer(); go(`#/w/${w.id}`); } });
+    return runLevel(root, w, level, { onExit: () => go(`#/w/${w.id}`), onDone: () => { syncPlayer(); go(`#/w/${w.id}`); }, ...levelOpts() });
   }
   if (page === 'play') {
     const f = findLevel(arg);
     if (f && f.course !== course) setCourse(f.course.id);
     if (!f || !levelUnlocked(f.world, f.index)) return go('#/');
-    return runLevel(root, f.world, f.level, { onExit: () => go(`#/w/${f.world.id}`), onDone: () => { syncPlayer(); go(`#/w/${f.world.id}`); } });
+    return runLevel(root, f.world, f.level, { onExit: () => go(`#/w/${f.world.id}`), onDone: () => { syncPlayer(); go(`#/w/${f.world.id}`); }, ...levelOpts() });
   }
   const chrome = { header: (b) => topbar(b, location.hash.startsWith('#/board') ? 'Leaderboard' : 'Duel arena'), bindTop, go, worlds: unlockedWorlds() };
   if (page === 'arena') return runArena(root, chrome);

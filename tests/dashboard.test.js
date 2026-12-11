@@ -56,3 +56,20 @@ test('next badge: closest to unlocking first, never an earned one', async () => 
   assert.equal(nextBadge(badges(st, worlds)).title, 'Consistent learner'); // 2/3 beats 1/5
   assert.equal(nextBadge(badges(st, worlds).map((b) => ({ ...b, got: true }))), null);
 });
+
+test('flashcard mission follows real card records, never inventing due cards', async () => {
+  const { cardStatus, cardMission, whenText } = await import('../js/engine/badges.js');
+  const now = Date.now(), deck = worlds[0].flashcards, st = blank();
+  let cs = cardStatus(deck, st, now);
+  assert.deepEqual([cs.studied, cs.due, cs.fresh, cs.next], [0, 0, deck.length, null], 'unseen cards are not "due"');
+  assert.equal(cardMission(cs, now).title, 'Study your first flashcards');
+  st.cards[deck[0].id] = { due: now - 1000 }; st.cards[deck[1].id] = { due: now + 3 * 3600e3 };
+  cs = cardStatus(deck, st, now);
+  assert.equal(cs.due, 1); assert.equal(cardMission(cs, now).title, '1 flashcard due right now');
+  delete st.cards[deck[0].id];
+  const m = cardMission(cardStatus(deck, st, now), now);
+  assert.ok(m.title.includes('caught up') && m.desc.includes('in 3 h') && m.have === m.need);
+  assert.equal(cardMission(cardStatus([], st, now), now), null, 'no cards in open worlds: no flashcard mission');
+  assert.equal(missions(blank(), { cards: cardStatus([], blank(), now), now }).length, 2);
+  assert.equal(whenText(now + 864e5 * 1.2, now), 'tomorrow');
+});

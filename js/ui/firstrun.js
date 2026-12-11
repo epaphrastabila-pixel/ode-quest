@@ -19,7 +19,7 @@ export const skipTour = () => write({ tour: 'done', welcomed: true });
 
 /** Show the welcome card once, to a student with no progress at all. */
 export function maybeWelcome(root, { isNew, go }) {
-  if (QUIET || read().welcomed || !isNew) return;
+  if (QUIET || read().welcomed || !isNew || document.querySelector('.fr-back')) return;
   const el = document.createElement('div');
   el.className = 'fr-back';
   el.innerHTML = `<div class="fr-card" role="dialog" aria-modal="true" aria-labelledby="frt">

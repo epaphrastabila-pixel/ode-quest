@@ -8,7 +8,7 @@ import { runArena, runBoard } from './modes/duel.js';
 import { playground } from './modes/code.js';
 import { runMap } from './modes/map.js';
 import { syncPlayer, isConfigured, getProfile, leaderboard } from './net/online.js';
-import { badges, missions, nextBadge, DAILY_GOAL } from './engine/badges.js';
+import { badges, missions, nextBadge, cardStatus, DAILY_GOAL } from './engine/badges.js';
 import { icon, installIcons } from './ui/icons.js';
 import { landscape } from './ui/art.js';
 import { createBoard } from './modes/breadboard.js';
@@ -17,7 +17,7 @@ import { portrait, dialogue, GUIDE_BY_COURSE, character } from './ui/characters.
 import { resolveMap } from './content/maps.js';
 import { courseThumb, slopeField } from './ui/thumbs.js';
 import { mountBoard } from './ui/leader.js';
-import { studyChart, radar, badgeShelf, nextAchievement, miniMap, bindTips, countUp, safe } from './ui/dashviz.js';
+import { studyChart, radar, badgeShelf, nextAchievement, miniMap, dailyGoal, bindTips, countUp, safe } from './ui/dashviz.js';
 import { maybeWelcome, tourStage, setTour, coach } from './ui/firstrun.js';
 installIcons();
 
@@ -44,7 +44,8 @@ function nextLevel(c = course) {
   }
   return null;
 }
-const dueCount = () => unlockedWorlds().flatMap((w) => w.flashcards).filter((c) => store.isDue(c.id)).length;
+// real flashcard state of the student's open worlds (unseen cards are not "due")
+const cardsNow = () => cardStatus(unlockedWorlds().flatMap((w) => w.flashcards || []), store.get());
 
 // ---- router ----
 const levelOpts = () => ({ course, allWorlds: courses.flatMap((c) => c.worlds), unlockedIds: () => course.worlds.filter((w) => worldUnlocked(w)).map((w) => w.id), onLeave: syncPlayer });
@@ -211,25 +212,36 @@ function worldInfo(w) {
 }
 // where each badge is earned, for the Next achievement "Go" button
 const badgeHref = (b, nx) => ({ 'Math explorer': '#/course/math251', 'Code apprentice': '#/course/coe281', Builder: '#/course/coe281', 'Memory master': '#/cards', Explorer: '#/map', 'Boss slayer': '#/map' })[b.title] || (nx ? `#/play/${nx.l.id}` : '#/map');
+// the daily goal resets at the same boundary the XP store uses (dayKey = the UTC date, which is Ghana time)
+const msToReset = () => { const n = new Date(); return Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate() + 1) - n.getTime(); };
+// keep the dashboard live without a manual refresh: progress saved in another tab, returning to this tab, and the daily reset
+const onDash = () => ['', '#', '#/'].includes(location.hash) && !!root.querySelector('.dash');
+let dayTimer = null;
+function armDayReset() { clearTimeout(dayTimer); dayTimer = setTimeout(() => { if (onDash()) home(); armDayReset(); }, Math.min(msToReset() + 1000, 2 ** 31 - 1)); }
+if (typeof window !== 'undefined' && !new URLSearchParams(location.search).has('selftest')) {
+  addEventListener('storage', (e) => { if (e.key === 'odequest.v1') { store.reload(); if (onDash()) home(); } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && onDash()) home(); });
+  armDayReset();
+}
 const SEEN_KEY = 'odequest.dashseen';
 const readSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); } catch { return null; } };
 const writeSeen = (o) => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(o)); } catch { /* fine */ } };
 
 function home() {
-  const st = store.get(), nx = nextLevel(), due = dueCount(), L = levelInfo(st.xp), tx = todayXP(st);
+  const st = store.get(), nx = nextLevel(), cs = cardsNow(), due = cs.due, L = levelInfo(st.xp), tx = todayXP(st);
   const name = getProfile().name || 'Explorer', open = unlockedWorlds(), isNew = store.isNew(), totalSecs = store.totalSecs();
   const streakLost = st.streak.last && st.streak.last < new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const lv = Object.values(st.levels), done = lv.filter((l) => l.done).length, perfect = lv.filter((l) => l.stars >= 3).length;
   const m = Object.values(st.mastery).reduce((a, x) => [a[0] + x.right, a[1] + x.total], [0, 0]);
   const weak = open.filter((w) => store.mastery(w.id) !== null).sort((x, y) => store.mastery(x.id) - store.mastery(y.id))[0];
-  const ms = missions(st, { due, weakest: weak && store.mastery(weak.id) < 0.8 ? weak : null, lab: course.id === 'coe281', now: Date.now() });
+  const ms = missions(st, { cards: cs, weakest: weak && store.mastery(weak.id) < 0.8 ? weak : null, lab: course.id === 'coe281', now: Date.now() });
   const allB = badges(st, courses.flatMap((c) => c.worlds)), got = allB.filter((b) => b.got), nextB = nextBadge(allB);
   const seen = readSeen(), newlyGot = store.noteBadges(got.map((b) => b.title));
   const popped = seen ? got.filter((b) => (store.badgeAt(b.title) || 0) > seen.t).map((b) => b.title).concat(newlyGot) : [];
   const today = new Date().toISOString().slice(0, 10), freshToday = !!(seen && seen.day === today && todayXP(st) > (seen.today || 0));
   const wk = store.week(7), wkXP = wk.reduce((a, d) => a + d.xp, 0), wkMin = Math.round(wk.reduce((a, d) => a + d.secs, 0) / 60), activeDays = wk.filter((d) => d.xp).length;
   const streakRisk = st.streak.count > 0 && st.streak.last !== new Date().toISOString().slice(0, 10);
-  const reminders = [due && !isNew ? `<a href="#/cards">${icon('cards')}<span><b>${due} flashcard${due > 1 ? 's' : ''} due</b> Review now so they stick.</span></a>` : '', streakRisk ? `<a href="${nx ? `#/play/${nx.l.id}` : '#/'}">${icon('flame')}<span><b>Keep your ${st.streak.count}-day streak</b> Earn some XP today.</span></a>` : ''].filter(Boolean).join('');
+  const reminders = [due ? `<a href="#/cards">${icon('cards')}<span><b>${due} flashcard${due > 1 ? 's' : ''} due for review</b> Review now so they stick.</span></a>` : '', streakRisk ? `<a href="${nx ? `#/play/${nx.l.id}` : '#/'}">${icon('flame')}<span><b>Keep your ${st.streak.count}-day streak</b> Earn some XP today.</span></a>` : ''].filter(Boolean).join('');
   root.innerHTML = `${topbar(null, 'Dashboard')}<div class="dash"><main class="dbody">
     <section class="dhero2">${landscape(course.id, 'dh-art')}
       <div class="dh-in">
@@ -237,9 +249,10 @@ function home() {
           <h2>${greet()}, ${esc(name)}.</h2><p>${esc(course.tagline)}</p>
           ${continueCard(isNew)}</div>
         <div class="dh-right">
-          <div class="dlvl"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="rt"/><circle cx="40" cy="40" r="34" class="rf" style="stroke-dasharray:${(L.frac * 213.6).toFixed(1)} 213.6"/></svg><div><b>${L.level}</b><small>level</small></div></div>
+          <div class="dlvl"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="rt"/><circle cx="40" cy="40" r="34" class="rf"${L.frac ? '' : ' hidden'} style="stroke-dasharray:${(L.frac * 213.6).toFixed(1)} 213.6"/></svg><div><b>${L.level}</b><small>level</small></div></div>
           <div class="dmeters"><div class="dlname" title="Your level rises as you earn XP: 100 XP for level 2, then 200 more for level 3, and so on.">Level ${L.level} — ${levelName(L.level)}</div><div><span>To level ${L.level + 1} — ${levelName(L.level + 1)}</span>${bar(Math.max(L.frac, st.xp ? 0 : 0.02))}<small>${st.xp ? `${L.into} / ${L.need} XP` : `Earn ${L.need} XP to level up`}</small></div>
-          <div title="Earn ${DAILY_GOAL} XP in a day to complete the daily goal."><span>Daily goal</span>${bar(tx / DAILY_GOAL, '#10b981')}<small>${tx ? `${Math.min(tx, DAILY_GOAL)} / ${DAILY_GOAL} XP today` : `${DAILY_GOAL} XP today: one lesson gets you most of the way`}</small></div></div></div>
+          </div>
+          ${safe(() => dailyGoal(tx, DAILY_GOAL, { from: seen?.day === today ? Math.min(seen.today || 0, tx) : 0, resetIn: msToReset() }), 'Daily goal')}</div>
       </div></section>
     ${reminders ? `<section class="drem">${reminders}</section>` : ''}
     <section class="dstats">
@@ -253,7 +266,7 @@ function home() {
         <section class="dcard"><h3>Study activity <small>last 7 days</small></h3>
           ${wkXP || wk.some((d) => d.secs) ? `<div class="scstats"><span title="XP earned in the last 7 days">${icon('bolt')}<b>${wkXP.toLocaleString()}</b> XP</span><span title="Time spent finishing levels">${icon('clock')}<b>${wkMin}</b> min</span><span title="Days with any XP this week">${icon('flame')}<b>${activeDays}</b>/7 active days</span></div>` : ''}
           ${safe(() => studyChart(wk, { fresh: freshToday, cta: nx ? `#/play/${nx.l.id}` : '#/map' }), 'Study activity')}</section>
-        <section class="dcard"><h3>Today's missions</h3><div class="dms">${ms.map((x) => `<div class="dmission${x.done ? ' done' : ''}"><div class="dic">${icon(x.done ? 'check' : x.icon)}</div><div><b>${x.title}</b><p>${x.desc}</p>${bar(x.have / x.need, x.done ? '#10b981' : null)}<div class="dmeta"><span>${x.done ? 'Completed' : `${x.have} / ${x.need}`}</span><span class="dxpl">+${x.xp} XP</span></div></div>${x.done ? '<span class="dgo2 ok">Done</span>' : `<a class="dgo2" href="${x.href}">${x.act}</a>`}</div>`).join('')}</div></section>
+        <section class="dcard"><h3>Today's missions</h3><div class="dms">${ms.map((x) => `<div class="dmission${x.done ? ' done' : ''}"><div class="dic">${icon(x.done ? 'check' : x.icon)}</div><div><b>${x.title}</b><p>${x.desc}</p>${bar(x.have / x.need, x.done ? '#10b981' : null)}<div class="dmeta"><span>${x.meta || (x.done ? 'Completed' : `${x.have} / ${x.need}`)}</span><span class="dxpl">+${x.xp} XP</span></div></div>${x.done ? '<span class="dgo2 ok">Done</span>' : `<a class="dgo2" href="${x.href}">${x.act}</a>`}</div>`).join('')}</div></section>
         <section class="dcard"><h3>Exam radar <small>readiness per world: levels completed and first-try accuracy</small></h3>
           ${(() => { const live = course.worlds.filter((w) => !w.comingSoon), cleared = live.filter(worldDone).length; return m[1] || cleared ? `<p class="dnote">${icon('target')} ${cleared} of ${live.length} worlds completed${m[1] ? ` · ${Math.round((m[0] / m[1]) * 100)}% of all questions right first try` : ''}.</p>` : `<p class="dnote">${icon('target')} Each ring fills as you clear a world's levels. Open worlds start at 0%; locked ones show what unlocks them.</p>`; })()}
           ${safe(() => radar(course.worlds.map((w) => ({ w, ...worldInfo(w) }))), 'Exam radar')}

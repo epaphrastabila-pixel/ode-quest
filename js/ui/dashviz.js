@@ -90,6 +90,24 @@ export function studyChart(days, { fresh = false, cta = '#/' } = {}) {
   return `<div class="scwrap">${plot}<div class="scempty"><b>No activity yet. Let's change that!</b><span>Each lesson you finish plots your XP and study time here.</span><a class="btn primary" href="${cta}">${icon('play')} Start learning</a></div></div>`;
 }
 
+// ---------- daily goal ring ----------
+/**
+ * tx = XP earned today (real), goal = daily target. from = what this screen showed last time today, so the number
+ * rolls up from there and the ring fills from there. Above the goal the ring stays full and a gold inner arc shows the extra.
+ */
+export function dailyGoal(tx, goal, { from = 0, resetIn = 0 } = {}) {
+  const f = Math.min(1, tx / goal), f0 = Math.min(1, from / goal), over = Math.max(0, tx - goal), o = Math.min(1, over / goal);
+  const state = !tx ? 'zero' : tx >= goal ? 'done' : f >= 0.75 ? 'near' : 'some';
+  const msg = { zero: 'Your daily adventure starts here!', some: "You're making progress! Keep going.", near: "Almost there! You're close to your daily goal.", done: 'Daily goal completed!' }[state];
+  const celebrate = tx >= goal && from < goal;
+  const h = Math.floor(resetIn / 3600e3), mm = Math.floor((resetIn % 3600e3) / 60000);
+  const sub = state === 'done' ? (over ? `+${over} XP beyond today's goal` : 'Every extra XP still counts.') : `${goal - tx} XP to go${resetIn ? ` · resets in ${h ? `${h} h ` : ''}${mm} min` : ''}`;
+  return `<div class="dgoal ${state}${celebrate ? ' celebrate' : ''}" title="XP earned today (resets at midnight GMT). Earn ${goal} XP to complete the goal.">
+    <div class="dgring"><svg viewBox="0 0 80 80" aria-hidden="true"><circle class="gt" cx="40" cy="40" r="34"/><circle class="gf${f ? '' : ' zero'}" cx="40" cy="40" r="34" pathLength="100" style="--p:${f1(f * 100)};--p0:${f1(f0 * 100)}"/>${over ? `<circle class="go" cx="40" cy="40" r="26" pathLength="100" style="--p:${f1(o * 100)}"/>` : ''}</svg>
+      <div><b data-count="${tx}" data-from="${from}">${tx}</b><small>XP today</small></div>${celebrate ? '<span class="dgburst" aria-hidden="true">' + Array.from({ length: 10 }, (_, i) => `<i style="--a:${i * 36}deg"></i>`).join('') + '</span>' : ''}</div>
+    <div class="dgtxt"><span>Daily Goal — ${goal} XP</span><b>${state === 'done' ? `${icon('check')} ` : ''}${msg}</b><small>${sub}</small></div></div>`;
+}
+
 // ---------- 2. exam readiness rings ----------
 /**
  * rows: [{ w, state: 'locked'|'soon'|'avail'|'progress'|'done'|'perfect', done, total, acc: 0..1|null, need: text }]

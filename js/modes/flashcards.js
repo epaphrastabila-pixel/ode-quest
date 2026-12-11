@@ -5,7 +5,8 @@ import { sfx } from '../engine/sfx.js';
 
 export function runFlashcards(root, worlds, { onExit, cram = false }) {
   const all = worlds.flatMap((w) => w.flashcards.map((c) => ({ ...c, world: w })));
-  let queue = all.filter((c) => store.isDue(c.id));
+  // reviews that are due come first, then cards never studied (so the dashboard's "N due" are the first N here)
+  let queue = all.filter((c) => store.isDue(c.id)).sort((a, b) => !!store.card(b.id) - !!store.card(a.id));
   if (cram && !queue.length) queue = [...all].sort(() => Math.random() - 0.5);
   let done = 0;
 

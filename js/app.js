@@ -19,14 +19,13 @@ import { courseThumb, slopeField } from './ui/thumbs.js';
 import { mountBoard } from './ui/leader.js';
 import { studyChart, radar, badgeShelf, nextAchievement, miniMap, dailyGoal, streakCard, STREAK_MILESTONES, bindTips, countUp, safe } from './ui/dashviz.js';
 import { companion, greeting } from './ui/companion.js';
+import { levelPath, levelPanel, levelRing, levelStates } from './ui/levelpath.js';
 import { maybeWelcome, tourStage, setTour, coach } from './ui/firstrun.js';
 installIcons();
 if (typeof document !== 'undefined') installClickSounds();
 
 const root = document.getElementById('app');
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const TYPE_ICON = { quest: '📖', puzzle: '🧩', sim: '🔬', mission: '🕵️', boss: '👹', project: '🛠️', lab: '🧪' };
-const TYPE_IC = { quest: 'book', puzzle: 'layers', sim: 'flask', mission: 'compass', boss: 'swords', project: 'code', lab: 'chip' };
 const TYPE_NAME = { quest: 'Lesson', puzzle: 'Step puzzle', sim: 'Simulation', mission: 'Real-world mission', boss: 'Boss battle', project: 'Project: build & run', lab: 'Coding lab' };
 
 // ---- unlock rules ---- (?preview in the URL unlocks everything, for lecturers/testing)
@@ -367,40 +366,61 @@ function chooser() {
 }
 
 // ---- a world's level path ----
+const WSEEN = 'odequest.worldseen';
+const readW = () => { try { return JSON.parse(localStorage.getItem(WSEEN) || '{}'); } catch { return {}; } };
 function worldScreen(w) {
   if (!w || !worldUnlocked(w)) return go('#/');
   sfx('whoosh'); // only audible after a tap: never on a direct page load
-  const recs = w.levels.map((l) => store.level(l.id)), doneN = recs.filter((r) => r?.done).length, stars = worldStars(w), max = w.levels.length * 3;
-  const cur = w.levels.findIndex((l, i) => levelUnlocked(w, i) && !store.level(l.id)?.done), next = cur >= 0 ? w.levels[cur] : null;
+  const st0 = store.get(), recs = w.levels.map((l) => store.level(l.id)), doneN = recs.filter((r) => r?.done).length, stars = worldStars(w), max = w.levels.length * 3;
+  const states = levelStates(w.levels, recs, (i) => levelUnlocked(w, i), st0.last);
+  const next = w.levels.find((_, i) => states[i] === 'progress' || states[i] === 'next') || null;
   const island = resolveMap(course).islands.find((s) => s.worlds.includes(w.id));
   const guide = character(island?.guide) ? island.guide : GUIDE_BY_COURSE[course.id] || 'Byte', g = character(guide);
   const lines = dialogue(w, next, doneN), nw = course.worlds[w.num];
-  const X = [22, 50, 78, 50], ROW = 128, n = w.levels.length + 1, H = n * ROW;
-  const pos = (i) => [X[i % 4], i * ROW + ROW / 2];
-  const pathD = Array.from({ length: n }, (_, i) => pos(i)).map(([x, y], i, a) => (i ? `C${a[i - 1][0]} ${a[i - 1][1] + ROW / 2} ${x} ${y - ROW / 2} ${x} ${y}` : `M${x} ${y}`)).join('');
-  const doneUpTo = Math.max(0, recs.reduce((k, r, i) => (r?.done ? i + 1 : k), 0));
+  // what this screen showed last time: newly earned stars animate in, the ring fills from there, a first full clear celebrates
+  const all = readW(), seen = all[w.id];
+  const fresh = new Set(seen ? w.levels.filter((l) => (store.level(l.id)?.at || 0) > seen.t).map((l) => l.id) : []);
+  const celebrate = doneN === w.levels.length && (seen?.done ?? 0) < w.levels.length && !!seen;
+  try { all[w.id] = { t: Date.now(), done: doneN, stars }; localStorage.setItem(WSEEN, JSON.stringify(all)); } catch { /* fine */ }
+  const pick = Math.max(0, states.findIndex((x) => x === 'progress') >= 0 ? states.indexOf('progress') : states.indexOf('next') >= 0 ? states.indexOf('next') : 0);
+  const hrefFor = (i) => (states[i] === 'locked' ? null : `#/play/${w.levels[i].id}${states[i] === 'progress' ? '/resume' : ''}`);
+  const panel = (i) => levelPanel(w, w.levels[i], i, states[i], recs[i], { href: hrefFor(i), prev: w.levels[i - 1], last: st0.last });
+  const reward = `${nw ? `${doneN === w.levels.length ? 'Unlocked' : 'Unlocks'} World ${nw.num}: ${esc(nw.name)}` : 'Completes the course map'}`;
   root.innerHTML = `
     ${topbar('#/map', `${course.code} · World ${w.num}`)}
     <section class="wban" style="--wc:${w.color}">${landscape(course.id, 'wb-art')}
       <div class="wb-in"><div class="wb-l"><span class="wb-tag">${island ? `${esc(island.name)} · ` : ''}World ${w.num}</span><h2>${w.icon} ${esc(w.name)}</h2><p>${rich(w.blurb)}</p>
-        <div class="wb-stats"><span>${icon('check')} ${doneN}/${w.levels.length} levels</span><span>${icon('star')} ${stars}/${max} stars</span><span>${icon('book')} ${esc(w.source)}</span></div>
-        <div class="dbar"><i style="width:${max ? (stars / max) * 100 : 0}%;background:var(--gold)"></i></div>
-        <div class="dbtns">${next ? `<a class="btn primary" href="#/play/${next.id}">${icon('play')} ${doneN ? 'Continue' : 'Start'}: ${esc(next.title)}</a>` : ''}${w.drills?.length ? `<a class="btn glass" href="#/drill/${w.id}">${icon('target')} Practice drill</a>` : ''}<a class="btn glass" href="#/map">${icon('map')} Map</a></div></div>
+        <div class="wb-stats"><span>${icon('book')} ${esc(w.source)}</span></div>
+        <div class="dbtns">${next ? `<a class="btn primary" href="${hrefFor(w.levels.indexOf(next))}">${icon('play')} ${states[w.levels.indexOf(next)] === 'progress' ? 'Continue' : doneN ? 'Continue' : 'Start'}: ${esc(next.title)}</a>` : ''}${w.drills?.length ? `<a class="btn glass" href="#/drill/${w.id}">${icon('target')} Practice drill</a>` : ''}<a class="btn glass" href="#/map">${icon('map')} Map</a></div></div>
       <aside class="guide" style="--cb:${g.color}">${portrait(guide)}<div><b>${guide}</b><small>${esc(g.role)}</small>${lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div></aside></div>
     </section>
-    <section class="qpath" style="--wc:${w.color};height:${H}px">
-      <svg class="qline" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${pathD}" class="qbase"/><path d="${pathD}" class="qdone" style="stroke-dasharray:${doneUpTo / (n - 1) * 100} 100" pathLength="100"/></svg>
-      ${w.levels.map((l, i) => {
-        const open = levelUnlocked(w, i), rec = recs[i], [x, y] = pos(i);
-        const st = !open ? 'locked' : rec?.done ? (rec.stars >= 3 ? 'perfect done' : 'done') : i === cur ? 'current' : 'avail';
-        return `<a class="node qn ${l.type} ${st} ${x > 60 ? 'lft' : 'rgt'}" style="left:${x}%;top:${y}px" ${open ? `href="#/play/${l.id}"` : ''} aria-label="${esc(l.title)}${open ? '' : ' (locked)'}">
-          <span class="portal">${open ? icon(TYPE_IC[l.type] || 'play') : icon('lock')}</span>
-          <span class="qcard"><small>${i + 1} · ${TYPE_NAME[l.type]}${i === cur ? ' · up next' : ''}</small><b>${esc(l.title)}</b>${open ? `<span>${l.desc || ''}</span>` : `<span class="qlock">Unlocks after “${esc(w.levels[i - 1].title)}”</span>`}
-          ${rec?.done ? `<span class="stars sm">${[1, 2, 3].map((s) => `<span class="${s <= rec.stars ? 'on' : ''}">★</span>`).join('')}</span>` : ''}</span></a>`;
-      }).join('')}
-      ${(() => { const [x, y] = pos(w.levels.length), clear = doneN === w.levels.length; return `<div class="qn qgoal ${clear ? 'done' : ''} ${x > 60 ? 'lft' : 'rgt'}" style="left:${x}%;top:${y}px"><span class="portal">${icon('trophy')}</span><span class="qcard"><small>World reward</small><b>${clear ? 'World cleared' : 'Clear the world'}</b><span>${nw ? `${clear ? 'Unlocked' : 'Unlocks'} World ${nw.num}: ${esc(nw.name)}` : 'Completes the course map'} · counts toward the Explorer badge</span></span></div>`; })()}
-    </section>`;
-  bindTop();
+    <section class="wsum" style="--wc:${w.color}">
+      <div class="wpring">${levelRing(doneN, w.levels.length, { from: Math.min(seen?.done ?? doneN, doneN), celebrate })}</div>
+      <div class="wpstars"><div class="wpsh">${icon('star')}<div><b><span data-count="${stars}" data-from="${Math.min(seen?.stars ?? stars, stars)}">${stars}</span>/${max}</b><small>Stars earned</small></div></div>
+        <div class="dbar" role="progressbar" aria-label="Stars earned" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${stars}"><i style="width:${max ? (stars / max) * 100 : 0}%;background:var(--gold)"></i></div>
+        <p class="muted small">${stars === max ? 'Every star in this world. Perfect!' : stars ? `${max - stars} more to collect: replay levels with fewer mistakes to raise their stars.` : 'Each level has 3 stars to earn. Fewer mistakes, more stars.'}</p></div>
+      <ul class="wplegend" aria-label="Level states">
+        <li><span class="lg2 next">${icon('play')}</span>Recommended next</li><li><span class="lg2 avail">1</span>Available</li><li><span class="lg2 progress">${icon('clock')}</span>In progress</li>
+        <li><span class="lg2 done">${icon('check')}</span>Completed</li><li><span class="lg2 locked">${icon('lock')}</span>Locked</li></ul>
+    </section>
+    <div class="wlay">
+      <div class="wpathcol">${levelPath(w, w.levels, recs, states, { fresh, last: st0.last, rewardText: reward })}</div>
+      <aside class="lpanel" aria-live="polite" aria-label="Level details"><button class="icon-btn lpclose" aria-label="Close level details">${icon('close')}</button><div class="lpbody">${panel(pick)}</div></aside>
+    </div>`;
+  bindTop(); countUp(root);
+  const lp = root.querySelector('.lpanel'), body = lp.querySelector('.lpbody'), nodes = [...root.querySelectorAll('.lvn[data-i]')];
+  const select = (i, openSheet) => {
+    nodes.forEach((b) => b.classList.toggle('sel', +b.dataset.i === i));
+    body.innerHTML = panel(i);
+    if (openSheet) { lp.classList.add('open'); if (matchMedia('(max-width: 900px)').matches) lp.querySelector('.lpclose').focus(); }
+  };
+  select(pick, false);
+  nodes.forEach((b, k) => {
+    b.onclick = () => { sfx('click'); select(+b.dataset.i, true); };
+    b.onkeydown = (e) => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); nodes[Math.max(0, Math.min(nodes.length - 1, k + d))].focus(); } };
+  });
+  lp.querySelector('.lpclose').onclick = () => { lp.classList.remove('open'); nodes.find((b) => b.classList.contains('sel'))?.focus(); };
+  lp.addEventListener('keydown', (e) => { if (e.key === 'Escape') lp.querySelector('.lpclose').click(); });
 }
 
 if (new URLSearchParams(location.search).has('selftest')) import('./selftest.js').then((m) => m.selftest({ route }));

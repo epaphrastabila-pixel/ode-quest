@@ -90,3 +90,18 @@ test('streak: local days, one step per day, ends after a missed day, badges keep
   store.addXP(5); assert.equal(store.get().streak.count, 1);
   assert.ok(badges({ ...blank(), streak: { count: 1, best: 7 } }, worlds).find((b) => b.title === 'On fire').got);
 });
+
+test('level path: states and level facts come from real data', async () => {
+  const { levelStates, levelMeta } = await import('../js/ui/levelpath.js');
+  const w = worlds[0], L = w.levels, recs = L.map(() => undefined);
+  const openUpTo = (k) => (i) => i <= k;
+  let s = levelStates(L, recs, openUpTo(0), null);
+  assert.equal(s[0], 'next'); assert.ok(s.slice(1).every((x) => x === 'locked'), 'only level 1 is open at the start');
+  recs[0] = { done: true, stars: 3 }; recs[1] = { done: true, stars: 1 };
+  s = levelStates(L, recs, openUpTo(2), { id: L[2].id, step: 2, total: 6 });
+  assert.deepEqual(s.slice(0, 4), ['perfect', 'done', 'progress', 'locked']);
+  const m = levelMeta(L[0]), graded = L[0].steps.filter((x) => x.type !== 'learn').length;
+  assert.equal(m.maxXP, graded * 10 + 20); assert.equal(m.stars.length, 3); assert.ok(m.activities.length > 0);
+  const boss = worlds.flatMap((x) => x.levels).find((l) => l.type === 'boss');
+  assert.ok(levelMeta(boss).boss && levelMeta(boss).stars[2].includes('3 hearts'));
+});

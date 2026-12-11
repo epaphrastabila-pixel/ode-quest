@@ -11,10 +11,16 @@ export function badges(st, worlds) {
   const bosses = levels.filter((l) => l.type === 'boss' && st.levels?.[l.id]?.done).length;
   const cleared = worlds.filter((w) => w.levels.length && st.levels?.[w.levels[w.levels.length - 1].id]?.done).length;
   const projects = levels.filter((l) => l.type === 'project' && st.levels?.[l.id]?.done).length;
+  const doneIn = (re) => levels.filter((l) => st.levels?.[l.id]?.done && re.test(l.id)).length;
+  // world/level ids: MATH 251 w…, COE 253 d…, COE 281 c…, EE 271 e…
+  const mathDone = doneIn(/^[wd]\d/), codeDone = levels.filter((l) => /^c\d/.test(l.id) && st.levels?.[l.id]?.done && l.steps?.some((s) => s.type === 'code' || s.type === 'predict')).length;
   const cards = Object.keys(st.cards || {}).length, streak = st.streak?.count || 0, xp = st.xp || 0;
   return [
-    ['play', 'First steps', 'Clear your first level', 'Common', done, 1],
-    ['flame', 'Warming up', '3-day streak', 'Common', streak, 3],
+    ['play', 'First steps', 'Complete your first lesson', 'Common', done, 1],
+    ['star', 'Perfect thinker', 'Earn your first perfect (3★) score', 'Common', perfect, 1],
+    ['flame', 'Consistent learner', 'Keep a 3-day learning streak', 'Common', streak, 3],
+    ['book', 'Math explorer', 'Complete 5 mathematics lessons (MATH 251 or COE 253)', 'Rare', mathDone, 5],
+    ['code', 'Code apprentice', 'Complete your first C programming challenge', 'Rare', codeDone, 1],
     ['flame', 'On fire', '7-day streak', 'Rare', streak, 7],
     ['target', 'Sharpshooter', '10 perfect (3★) levels', 'Rare', perfect, 10],
     ['swords', 'Boss slayer', 'Beat a boss battle', 'Rare', bosses, 1],

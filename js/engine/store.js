@@ -2,7 +2,7 @@
 
 const KEY = 'odequest.v1';
 const DAY = 86400000;
-const blank = () => ({ xp: 0, streak: { count: 0, last: null }, levels: {}, mastery: {}, cards: {}, daily: { day: null, xp: 0 }, activity: {} });
+const blank = () => ({ xp: 0, streak: { count: 0, last: null }, levels: {}, mastery: {}, cards: {}, daily: { day: null, xp: 0 }, activity: {}, last: null });
 
 const storage = typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null, setItem: () => {} };
 let state = load();
@@ -49,6 +49,16 @@ export const store = {
     const a = act(dayKey()); a.levels++; a.secs += Math.min(1800, Math.max(0, Math.round(seconds)));
     save();
   },
+  /** where the student left off: the level they last opened and how far into it they got */
+  touch(id, step = 0, total = 0) {
+    const prev = state.last?.id === id ? state.last : null;
+    state.last = { id, step, total, at: Date.now(), started: prev?.started || Date.now() };
+    save();
+  },
+  /** all study time ever recorded, in seconds */
+  totalSecs: () => Object.values(state.activity || {}).reduce((a, d) => a + (d.secs || 0), 0),
+  /** true until the student has done anything at all (drives the first-time states) */
+  isNew: () => !state.xp && !Object.keys(state.levels).length && !state.last,
   /** last n days of activity, oldest first: [{day, xp, levels, secs}] */
   week(n = 7) { return Array.from({ length: n }, (_, i) => { const d = dayKey(Date.now() - (n - 1 - i) * DAY); return { day: d, ...(state.activity?.[d] || { xp: 0, levels: 0, secs: 0 }) }; }); },
 

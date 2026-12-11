@@ -5,6 +5,7 @@ import { store } from '../engine/store.js';
 import { sfx } from '../engine/sfx.js';
 import { STEP_TYPES } from './steps.js';
 import * as online from '../net/online.js';
+import { skeleton, buddyBoard, unavailableBoard, withTimeout } from '../ui/leader.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const POLL_MS = 2000;
@@ -276,18 +277,20 @@ export async function runBoard(root, { header, bindTop }) {
     root.innerHTML = `${header('#/arena')}
       <section class="arena"><h1>🏆 Leaderboard</h1>
         <div class="row tabs">${prof.cls ? `<button class="btn ${cls ? 'primary' : 'ghost'} tcls">Class ${esc(prof.cls)}</button>` : ''}<button class="btn ${cls ? 'ghost' : 'primary'} tall">Everyone</button></div>
-        <div class="board"><p class="muted">⏳ Loading…</p></div></section>`;
+        <div class="board">${skeleton(6)}</div></section>`;
     bindTop();
     root.querySelector('.tall').onclick = () => { cls = ''; render(); };
     if (prof.cls) root.querySelector('.tcls').onclick = () => { cls = prof.cls; render(); };
     const out = root.querySelector('.board');
-    if (!online.isConfigured()) { out.innerHTML = '<p class="msg bad">Online play is not set up yet: see Duel Arena → Online setup.</p>'; return; }
+    const cta = prof.name ? '' : '<a class="btn ghost" href="#/arena">Set up your player card to join the real leaderboard</a>';
+    if (!online.isConfigured()) { out.innerHTML = buddyBoard({ myXP: store.get().xp, myName: prof.name || 'You', cta }); return; }
     try {
-      await online.syncPlayer();
-      const rows = await online.leaderboard(cls);
+      const rows = await withTimeout((async () => { await online.syncPlayer(); return online.leaderboard(cls); })(), 12000);
+      if (!out.isConnected) return;
+      if (!rows.some((r) => !r.me)) { out.innerHTML = buddyBoard({ myXP: store.get().xp, myName: prof.name || 'You', cta }); return; }
       out.innerHTML = rows.length ? `<table class="lb"><tr><th>#</th><th>Player</th><th>XP</th><th>★</th><th>⚔️ won</th></tr>${rows.map((r, i) => `<tr class="${r.me ? 'me' : ''}"><td>${['🥇', '🥈', '🥉'][i] || i + 1}</td><td>${esc(r.name)}${r.me ? ' <small>(you)</small>' : ''}</td><td>${r.xp}</td><td>${r.stars}</td><td>${r.duels_won}/${r.duels_played}</td></tr>`).join('')}</table>`
-        : `<p class="muted">Nobody here yet. ${prof.name ? '' : 'Save your player card in the Duel Arena to appear.'}</p>`;
-    } catch (e) { out.innerHTML = `<p class="msg bad">⚠️ ${errMsg(e)}</p>`; }
+        : '';
+    } catch { if (!out.isConnected) return; out.innerHTML = unavailableBoard(); out.querySelector('.lbretry').onclick = render; }
   };
   render();
 }

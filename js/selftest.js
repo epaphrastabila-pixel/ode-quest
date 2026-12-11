@@ -177,7 +177,7 @@ async function playDuels(host, mockUrl) {
     // 3) Leaderboard shows both players, class-filtered
     root = document.createElement('div'); host.appendChild(root);
     runBoard(root, chrome);
-    await until(() => root.querySelector('table.lb') || root.querySelector('.board .msg'), 10000, 'the leaderboard');
+    await until(() => root.querySelector('table.lb') || root.querySelector('.board .lbdown, .board .lblist'), 15000, 'the leaderboard');
     const txt = root.querySelector('.board').textContent;
     if (!txt.includes('Bot Classmate') || !txt.includes('(you)')) log.push(`leaderboard incomplete: ${txt.slice(0, 120)}`);
     root.remove();

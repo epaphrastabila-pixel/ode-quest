@@ -15,6 +15,9 @@ import { createBoard } from './modes/breadboard.js';
 import { runSimLab } from './modes/simlab.js';
 import { portrait, dialogue, GUIDE_BY_COURSE, character } from './ui/characters.js';
 import { resolveMap } from './content/maps.js';
+import { courseThumb, slopeField } from './ui/thumbs.js';
+import { mountBoard } from './ui/leader.js';
+import { maybeWelcome, tourStage, setTour, coach } from './ui/firstrun.js';
 installIcons();
 
 const root = document.getElementById('app');
@@ -27,12 +30,13 @@ const TYPE_NAME = { quest: 'Lesson', puzzle: 'Step puzzle', sim: 'Simulation', m
 const PREVIEW = new URLSearchParams(location.search).has('preview');
 if (new URLSearchParams(location.search).has('static')) document.documentElement.classList.add('static');
 const worldDone = (w) => !w.comingSoon && w.levels.length && !!store.level(w.levels[w.levels.length - 1].id)?.done;
-const worldUnlocked = (w) => !w.comingSoon && (PREVIEW || w.num === 1 || worldDone(course.worlds[w.num - 2]));
+const worldsOf = (w) => courseOfWorld(w.id)?.worlds || course.worlds;
+const worldUnlocked = (w) => !w.comingSoon && (PREVIEW || w.num === 1 || worldDone(worldsOf(w)[w.num - 2]));
 const levelUnlocked = (w, i) => worldUnlocked(w) && (PREVIEW || i === 0 || !!store.level(w.levels[i - 1].id)?.done);
 const worldStars = (w) => w.levels.reduce((s, l) => s + (store.level(l.id)?.stars || 0), 0);
 const unlockedWorlds = () => course.worlds.filter(worldUnlocked);
-function nextLevel() {
-  for (const w of course.worlds) {
+function nextLevel(c = course) {
+  for (const w of c.worlds) {
     if (!worldUnlocked(w)) continue;
     const l = w.levels.find((x, i) => levelUnlocked(w, i) && !store.level(x.id)?.done);
     if (l) return { w, l };
@@ -47,7 +51,7 @@ function go(hash) { if (location.hash === hash) route(); else location.hash = ha
 window.addEventListener('hashchange', route);
 
 function route() {
-  const [, page, arg] = location.hash.split('/');
+  const [, page, arg, extra] = location.hash.split('/');
   window.scrollTo(0, 0);
   if (page === 'w') { const c = courseOfWorld(arg); if (c && c !== course) setCourse(c.id); return worldScreen(course.worlds.find((w) => w.id === arg)); }
   if (page === 'courses') return chooser();
@@ -58,13 +62,14 @@ function route() {
     if (!w || !w.drills?.length || !worldUnlocked(w)) return go('#/');
     const n = 10, steps = Array.from({ length: n }, (_, i) => w.drills[i % w.drills.length]).sort(() => Math.random() - 0.5);
     const level = { id: `${w.id}-drill`, type: 'quest', title: `Practice drill: ${w.name}`, steps };
-    return runLevel(root, w, level, { onExit: () => go(`#/w/${w.id}`), onDone: () => { syncPlayer(); go(`#/w/${w.id}`); }, ...levelOpts() });
+    return runLevel(root, w, level, { onExit: () => go(`#/w/${w.id}`), onDone: () => { syncPlayer(); go(`#/w/${w.id}`); }, noTrack: true, ...levelOpts() });
   }
   if (page === 'play') {
     const f = findLevel(arg);
     if (f && f.course !== course) setCourse(f.course.id);
     if (!f || !levelUnlocked(f.world, f.index)) return go('#/');
-    return runLevel(root, f.world, f.level, { onExit: () => go(`#/w/${f.world.id}`), onDone: () => { syncPlayer(); go(`#/w/${f.world.id}`); }, ...levelOpts() });
+    const last = store.get().last, startAt = extra === 'resume' && last?.id === f.level.id && !store.level(f.level.id)?.done ? last.step : 0;
+    return runLevel(root, f.world, f.level, { onExit: () => go(`#/w/${f.world.id}`), onDone: () => { syncPlayer(); go(`#/w/${f.world.id}`); }, startAt, afterResult: celebrateFirstQuest, ...levelOpts() });
   }
   const chrome = { header: (b) => topbar(b, location.hash.startsWith('#/board') ? 'Leaderboard' : 'Duel arena'), bindTop, go, worlds: unlockedWorlds() };
   if (page === 'arena') return runArena(root, chrome);
@@ -75,7 +80,7 @@ function route() {
     const anyOpen = (w) => { const c = courses.find((x) => x.worlds.includes(w)); return !w.comingSoon && (PREVIEW || w.num === 1 || worldDone(c.worlds[w.num - 2])); };
     return runSimLab(root, { courses, header: () => topbar('#/', 'Simulation Lab'), bindTop, levelOpen: (w, l) => { const i = w.levels.indexOf(l); return anyOpen(w) && (PREVIEW || i === 0 || !!store.level(w.levels[i - 1].id)?.done); } });
   }
-  if (page === 'map') { if (arg) setCourse(arg); return runMap(root, { course, allWorlds: courses.flatMap((c) => c.worlds), worldUnlocked, worldDone, worldStars, header: (b) => topbar(b, 'Adventure map'), bindTop, go }); }
+  if (page === 'map') { if (arg) setCourse(arg); return runMap(root, { course, allWorlds: courses.flatMap((c) => c.worlds), worldUnlocked, worldDone, worldStars, header: (b) => topbar(b, 'Adventure map'), bindTop, go, on3d: (ready) => { if (tourStage() === 'map') ready.then(() => setTimeout(mapTour, 400)); } }); }
   if (page === 'cards') { const one = arg && courses.flatMap((c) => c.worlds).find((w) => w.id === arg && worldUnlocked(w)); return runFlashcards(root, one ? [one] : unlockedWorlds(), { onExit: () => go(one ? `#/w/${one.id}` : '#/'), cram: !!one }); }
   home();
 }
@@ -149,6 +154,54 @@ const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good mor
 const courseXP = (c) => c.worlds.flatMap((w) => w.levels).reduce((a, l) => { const r = store.level(l.id); return a + (r?.done ? 30 + r.stars * 10 : 0); }, 0);
 const coursePct = (c) => { const ls = c.worlds.flatMap((w) => w.levels); return ls.length ? ls.filter((l) => store.level(l.id)?.done).length / ls.length : 0; };
 
+const LEVEL_NAMES = ['Explorer', 'Apprentice', 'Pathfinder', 'Scholar', 'Adept', 'Expert', 'Master', 'Sage', 'Legend'];
+const levelName = (n) => LEVEL_NAMES[Math.min(n, LEVEL_NAMES.length) - 1];
+const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 2880 ? 'yesterday' : `${Math.round(m / 1440)} days ago`; };
+const fmtTime = (secs) => { const m = Math.round(secs / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+
+/** Where the student left off: the level they last opened, or (for older saves) their latest completed level. */
+function resumeInfo() {
+  const st = store.get();
+  let last = st.last && findLevel(st.last.id), at = st.last?.at, step = st.last?.step || 0, total = st.last?.total || 0;
+  if (!last) {
+    const recent = Object.entries(st.levels).filter(([, r]) => r.at).sort((a, b) => b[1].at - a[1].at)[0];
+    last = recent && findLevel(recent[0]); at = recent?.[1].at;
+    if (!last) return null;
+  }
+  const rec = store.level(last.level.id);
+  if (!rec?.done && last.level.type !== 'boss' && total > 1 && step > 0) {
+    return { c: last.course, w: last.world, l: last.level, pct: step / total, href: `#/play/${last.level.id}/resume`, label: 'RESUME', where: `Stopped at step ${step + 1} of ${total}`, at, pctLabel: 'of this lesson' };
+  }
+  const nx = rec?.done ? nextLevel(last.course) : { w: last.world, l: last.level };
+  if (!nx) return { c: last.course, w: last.world, l: last.level, cleared: true, at };
+  const p = coursePct(last.course);
+  return { c: last.course, w: nx.w, l: nx.l, pct: p, href: `#/play/${nx.l.id}`, label: rec?.done ? 'CONTINUE' : 'RESUME', where: rec?.done ? `Finished “${last.level.title}”${rec.stars ? ` with ${'★'.repeat(rec.stars)}` : ''}. Up next: ${nx.l.title}` : `Opened “${last.level.title}”`, at, pctLabel: 'of the course' };
+}
+
+function continueCard(isNew) {
+  if (isNew) {
+    const first = nextLevel();
+    return `<div class="dcont2 first"><div class="dc-thumb">${slopeField({ w: 240, h: 160, y0: -2.2, f: (x, y) => Math.sin(x) - y / 2 })}</div>
+      <div class="dc-body"><small>Your first quest</small><b class="dc-h">Your learning adventure starts here!</b>
+      <span>Your first discovery is waiting. Choose a course, explore your world and begin your journey.</span>
+      <div class="dbtns">${first ? `<a class="btn primary dc-go" href="#/play/${first.l.id}">START YOUR FIRST LESSON →</a>` : ''}<a class="btn glass" href="#/courses">${icon('globe')} Choose a course</a></div></div></div>`;
+  }
+  const r = resumeInfo();
+  if (!r) { const nx = nextLevel(); return nx ? `<div class="dcont2"><div class="dc-thumb">${courseThumb(course.id)}<span class="dc-ic">${nx.w.icon}</span></div><div class="dc-body"><small>Up next · ${esc(course.code)}</small><b>${esc(nx.l.title)}</b><span>World ${nx.w.num} · ${esc(nx.w.name)} · ${TYPE_NAME[nx.l.type]}</span><div class="dbtns"><a class="btn primary dc-go" href="#/play/${nx.l.id}">${icon('play')} START</a><a class="btn glass" href="#/map">${icon('map')} Open map</a></div></div></div>` : ''; }
+  if (r.cleared) return `<div class="dcont2"><div class="dc-thumb">${courseThumb(r.c.id)}<span class="dc-ic">${icon('trophy')}</span></div><div class="dc-body"><small>${esc(r.c.code)} · last activity ${ago(r.at)}</small><b>Every available world is cleared.</b><span>Replay for 3 stars, drill your weakest world, or start another course.</span><div class="dbtns"><a class="btn glass" href="#/map">${icon('map')} Explore the map</a><a class="btn glass" href="#/courses">${icon('globe')} Courses</a></div></div></div>`;
+  return `<div class="dcont2"><div class="dc-thumb" style="--cc:${r.c.color}">${courseThumb(r.c.id)}<span class="dc-ic">${r.w.icon}</span></div>
+    <div class="dc-body"><small>Continue learning · ${esc(r.c.code)} ${esc(r.c.title)}</small><b>${esc(r.l.title)}</b><span>World ${r.w.num} · ${esc(r.w.name)} · ${TYPE_NAME[r.l.type]}</span>
+    <div class="dc-prog">${bar(r.pct, '#34d399')}<small>${Math.round(r.pct * 100)}% ${r.pctLabel}</small></div>
+    <p class="dc-last">${icon('clock')} <span><b>Last activity ${ago(r.at)}:</b> ${esc(r.where)}</span></p>
+    <div class="dbtns"><a class="btn primary dc-go" href="${r.href}">${icon('play')} ${r.label}</a><a class="btn glass" href="#/map">${icon('map')} Open map</a></div></div></div>`;
+}
+
+/** A stat tile: the real number once there is data, a friendly first-time message until then. */
+const statTile = (ic, has, value, label, emptyTitle, emptyText, tip) => `<div class="dcard dstat${has ? '' : ' empty'}" title="${esc(tip)}"><div class="dic">${icon(ic)}</div><div>${has ? `<b>${value}</b><span>${label}</span>` : `<b class="dempty">${emptyTitle}</b><span>${emptyText}</span>`}</div></div>`;
+
+// achievements a new student can aim for first (titles match js/engine/badges.js)
+const FIRST_GOALS = ['First steps', 'Math explorer', 'Code apprentice', 'Perfect thinker', 'Consistent learner'];
+
 function weekChart(days) {
   const max = Math.max(30, ...days.map((d) => d.xp)), W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   return `<div class="wk">${days.map((d, i) => { const dt = new Date(d.day + 'T12:00:00'); return `<div class="wkc${i === days.length - 1 ? ' today' : ''}" title="${d.xp} XP · ${d.levels} levels · ${Math.round(d.secs / 60)} min"><span class="wkv">${d.xp || ''}</span><div class="wkb"><i style="height:${(d.xp / max) * 100}%"></i></div><small>${W[dt.getDay()]}</small></div>`; }).join('')}</div>`;
@@ -156,7 +209,8 @@ function weekChart(days) {
 
 function home() {
   const st = store.get(), nx = nextLevel(), due = dueCount(), L = levelInfo(st.xp), tx = todayXP(st);
-  const name = getProfile().name || 'Explorer', open = unlockedWorlds();
+  const name = getProfile().name || 'Explorer', open = unlockedWorlds(), isNew = store.isNew(), totalSecs = store.totalSecs();
+  const streakLost = st.streak.last && st.streak.last < new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const lv = Object.values(st.levels), done = lv.filter((l) => l.done).length, perfect = lv.filter((l) => l.stars >= 3).length;
   const m = Object.values(st.mastery).reduce((a, x) => [a[0] + x.right, a[1] + x.total], [0, 0]);
   const weak = open.filter((w) => store.mastery(w.id) !== null).sort((x, y) => store.mastery(x.id) - store.mastery(y.id))[0];
@@ -164,35 +218,38 @@ function home() {
   const allB = badges(st, courses.flatMap((c) => c.worlds)), got = allB.filter((b) => b.got), soon = allB.filter((b) => !b.got).sort((x, y) => y.have / y.need - x.have / x.need);
   const wk = store.week(7), wkXP = wk.reduce((a, d) => a + d.xp, 0), wkMin = Math.round(wk.reduce((a, d) => a + d.secs, 0) / 60), activeDays = wk.filter((d) => d.xp).length;
   const streakRisk = st.streak.count > 0 && st.streak.last !== new Date().toISOString().slice(0, 10);
-  const reminders = [due ? `<a href="#/cards">${icon('cards')}<span><b>${due} flashcard${due > 1 ? 's' : ''} due</b> Review now so they stick.</span></a>` : '', streakRisk ? `<a href="${nx ? `#/play/${nx.l.id}` : '#/'}">${icon('flame')}<span><b>Keep your ${st.streak.count}-day streak</b> Earn some XP today.</span></a>` : ''].filter(Boolean).join('');
+  const reminders = [due && !isNew ? `<a href="#/cards">${icon('cards')}<span><b>${due} flashcard${due > 1 ? 's' : ''} due</b> Review now so they stick.</span></a>` : '', streakRisk ? `<a href="${nx ? `#/play/${nx.l.id}` : '#/'}">${icon('flame')}<span><b>Keep your ${st.streak.count}-day streak</b> Earn some XP today.</span></a>` : ''].filter(Boolean).join('');
   root.innerHTML = `${topbar(null, 'Dashboard')}<div class="dash"><main class="dbody">
     <section class="dhero2">${landscape(course.id, 'dh-art')}
       <div class="dh-in">
         <div class="dh-left"><a class="dcourse" href="#/courses">${esc(course.code)} · ${esc(course.title)} ${icon('back', 'rot')}</a>
           <h2>${greet()}, ${esc(name)}.</h2><p>${esc(course.tagline)}</p>
-          ${nx ? `<div class="dcont"><small>Continue learning</small><b>${esc(nx.l.title)}</b><span>World ${nx.w.num} · ${esc(nx.w.name)} · ${TYPE_NAME[nx.l.type]}</span>
-            <div class="dbtns"><a class="btn primary" href="#/play/${nx.l.id}">${icon('play')} ${st.xp ? 'Continue' : 'Start'}</a><a class="btn glass" href="#/map">${icon('map')} Open map</a></div></div>` : `<div class="dcont"><b>Every available world is cleared.</b><div class="dbtns"><a class="btn glass" href="#/map">${icon('map')} Explore the map</a></div></div>`}</div>
+          ${continueCard(isNew)}</div>
         <div class="dh-right">
           <div class="dlvl"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34" class="rt"/><circle cx="40" cy="40" r="34" class="rf" style="stroke-dasharray:${(L.frac * 213.6).toFixed(1)} 213.6"/></svg><div><b>${L.level}</b><small>level</small></div></div>
-          <div class="dmeters"><div><span>To level ${L.level + 1}</span>${bar(L.frac)}<small>${L.into} / ${L.need} XP</small></div>
-          <div><span>Daily goal</span>${bar(tx / DAILY_GOAL, '#10b981')}<small>${Math.min(tx, DAILY_GOAL)} / ${DAILY_GOAL} XP today</small></div></div></div>
+          <div class="dmeters"><div class="dlname" title="Your level rises as you earn XP: 100 XP for level 2, then 200 more for level 3, and so on.">Level ${L.level} — ${levelName(L.level)}</div><div><span>To level ${L.level + 1} — ${levelName(L.level + 1)}</span>${bar(Math.max(L.frac, st.xp ? 0 : 0.02))}<small>${st.xp ? `${L.into} / ${L.need} XP` : `Earn ${L.need} XP to level up`}</small></div>
+          <div title="Earn ${DAILY_GOAL} XP in a day to complete the daily goal."><span>Daily goal</span>${bar(tx / DAILY_GOAL, '#10b981')}<small>${tx ? `${Math.min(tx, DAILY_GOAL)} / ${DAILY_GOAL} XP today` : `${DAILY_GOAL} XP today: one lesson gets you most of the way`}</small></div></div></div>
       </div></section>
     ${reminders ? `<section class="drem">${reminders}</section>` : ''}
     <section class="dstats">
-      ${[['bolt', st.xp.toLocaleString(), 'Total XP'], ['flame', `${st.streak.count} day${st.streak.count === 1 ? '' : 's'}`, 'Current streak'], ['check', done, 'Levels completed'], ['target', m[1] ? Math.round((m[0] / m[1]) * 100) + '%' : '—', 'First-try accuracy']].map(([i, v, l]) => `<div class="dcard dstat"><div class="dic">${icon(i)}</div><div><b>${v}</b><span>${l}</span></div></div>`).join('')}
+      ${statTile('bolt', st.xp > 0, st.xp.toLocaleString(), 'Total XP', 'Your journey begins here!', 'Complete your first lesson to earn XP.', 'Experience points: earned for every correct answer and every level you clear.')}
+      ${statTile('check', done > 0, done, `Lesson${done === 1 ? '' : 's'} completed`, 'Your first lesson awaits.', 'Completed lessons will appear here.', 'Levels you have finished in any course.')}
+      ${statTile('flame', st.streak.count > 0 && !streakLost, `${st.streak.count} day${st.streak.count === 1 ? '' : 's'}`, 'Current streak', 'Start your learning streak today.', 'Earn XP on consecutive days to build it.', 'Days in a row on which you earned XP.')}
+      ${statTile('clock', totalSecs >= 60, fmtTime(totalSecs), 'Study time', 'Your learning hours will appear here.', 'Time spent in lessons is counted automatically.', 'Time spent finishing levels (up to 30 minutes counted per level).')}
     </section>
     <div class="dgrid">
       <div class="dcol">
-        <section class="dcard"><h3>Study activity <small>last 7 days · ${wkXP} XP · ${wkMin} min · ${activeDays}/7 active days</small></h3>${weekChart(wk)}</section>
+        <section class="dcard"><h3>Study activity <small>${wkXP ? `last 7 days · ${wkXP} XP · ${wkMin} min · ${activeDays}/7 active days` : 'last 7 days'}</small></h3>${wkXP ? weekChart(wk) : `<div class="dempty-box">${weekChart(wk)}<div><b>Your learning hours will appear here.</b><span>Each day you study fills a bar with the XP and minutes you earned.</span></div></div>`}</section>
         <section class="dcard"><h3>Today's missions</h3><div class="dms">${ms.map((x) => `<div class="dmission${x.done ? ' done' : ''}"><div class="dic">${icon(x.done ? 'check' : x.icon)}</div><div><b>${x.title}</b><p>${x.desc}</p>${bar(x.have / x.need, x.done ? '#10b981' : null)}<div class="dmeta"><span>${x.done ? 'Completed' : `${x.have} / ${x.need}`}</span><span class="dxpl">+${x.xp} XP</span></div></div>${x.done ? '<span class="dgo2 ok">Done</span>' : `<a class="dgo2" href="${x.href}">${x.act}</a>`}</div>`).join('')}</div></section>
-        <section class="dcard"><h3>Exam radar <small>first-try accuracy per world</small></h3>
-          <div class="rbars">${course.worlds.filter((w) => !w.comingSoon).map((w) => { const v = store.mastery(w.id); return `<div class="rb"><span>${w.icon}</span><div class="rtrack"><div style="width:${v === null ? 0 : v * 100}%;background:${v === null ? 'transparent' : v < 0.6 ? '#d64545' : v < 0.8 ? '#e9b949' : '#10b981'}"></div></div><small>${v === null ? '—' : Math.round(v * 100) + '%'}</small></div>`; }).join('')}</div>
+        <section class="dcard"><h3>Exam radar <small title="The share of questions in each world you answered right on the first try">first-try accuracy per world</small></h3>
+          ${m[1] ? '' : `<p class="dnote">${icon('target')} Answer your first questions and this radar shows how exam-ready you are in each world, so you know what to revise.</p>`}
+          <div class="rbars${m[1] ? '' : ' faded'}">${course.worlds.filter((w) => !w.comingSoon).map((w) => { const v = store.mastery(w.id); return `<div class="rb"><span>${w.icon}</span><div class="rtrack"><div style="width:${v === null ? 0 : v * 100}%;background:${v === null ? 'transparent' : v < 0.6 ? '#d64545' : v < 0.8 ? '#e9b949' : '#10b981'}"></div></div><small>${v === null ? '—' : Math.round(v * 100) + '%'}</small></div>`; }).join('')}</div>
           ${weak ? `<a class="dlink" href="${weak.drills?.length ? `#/drill/${weak.id}` : `#/w/${weak.id}`}">Recommended: practise ${esc(weak.name)} ${icon('play')}</a>` : ''}</section>
       </div>
       <div class="dcol">
-        <section class="dcard"><h3>Your courses <a href="#/courses">All courses</a></h3><div class="dcourses">${courses.map((c) => { const p = coursePct(c); return `<a class="dcrs${c === course ? ' on' : ''}" href="#/course/${c.id}" style="--cc:${c.color}"><span class="dcode">${esc(c.code)}</span><span class="dct"><b>${esc(c.title)}</b>${bar(p, c.color)}<small>${Math.round(p * 100)}% · ${courseXP(c)} XP</small></span></a>`; }).join('')}</div></section>
-        <section class="dcard"><h3>Top learners ${isConfigured() ? '<a href="#/board">Leaderboard</a>' : ''}</h3><div class="dlb">${isConfigured() ? '<p class="muted small">Loading…</p>' : `<p class="muted small">Duel classmates and climb the class leaderboard.</p><a class="btn" href="#/arena">${icon('user')} Set up your player card</a>`}</div></section>
-        <section class="dcard"><h3>Achievements <small>${got.length} of ${allB.length}</small></h3><div class="dbadges">${[...got.slice(-2), ...soon].slice(0, 4).map((b) => { const [bg, c] = RAR[b.rarity]; return `<div class="dbadge${b.got ? '' : ' locked'}" title="${b.desc}"><div class="dic" style="background:${bg};color:${c}">${icon(b.icon)}</div><b>${b.title}</b><small>${b.got ? b.desc : `${b.have} / ${b.need}`}</small><span class="drar" style="background:${bg};color:${c}">${b.rarity}</span></div>`; }).join('')}</div></section>
+        <section class="dcard"><h3>${isNew ? 'Choose your destination' : 'Your courses'} <a href="#/courses">All courses</a></h3>${courses.length ? `<div class="dcourses">${courses.map((c) => { const p = coursePct(c), started = c.worlds.some((w) => w.levels.some((l) => store.level(l.id))); return `<a class="dcrs${c === course ? ' on' : ''}" href="#/course/${c.id}" style="--cc:${c.color}"><span class="dcode">${esc(c.code)}</span><span class="dct"><b>${esc(c.title)}</b>${started ? `${bar(p, c.color)}<small>${Math.round(p * 100)}% · ${courseXP(c)} XP</small>` : `<small>${esc(c.tagline)}</small><small class="dstart">${c.worlds.length} worlds · Start exploring →</small>`}</span></a>`; }).join('')}</div>` : '<p class="muted small">Course information could not be loaded. Refresh the page; if it keeps happening, reinstall the app from the play link.</p>'}</section>
+        <section class="dcard"><h3>Top learners ${isConfigured() ? '<a href="#/board">Leaderboard</a>' : ''}</h3><div class="dlb"></div></section>
+        <section class="dcard"><h3>${got.length ? `Achievements <small>${got.length} of ${allB.length}</small>` : 'Your first achievement is waiting.'}</h3>${got.length ? '' : '<p class="dnote">Locked badges show how to earn them. Each one unlocks the moment you reach it.</p>'}<div class="dbadges">${(got.length ? [...got.slice(-2), ...soon].slice(0, 4) : FIRST_GOALS.map((t) => allB.find((b) => b.title === t)).filter(Boolean)).map((b) => { const [bg, c] = RAR[b.rarity]; return `<div class="dbadge${b.got ? '' : ' locked'}" title="${esc(b.desc)}"><div class="dic" style="background:${bg};color:${c}">${b.got ? '' : `<i class="dlock">${icon('lock')}</i>`}${icon(b.icon)}</div><b>${b.title}</b><small>${b.got ? b.desc : `${esc(b.desc)}${b.have ? ` · ${b.have} / ${b.need}` : ''}`}</small><span class="drar" style="background:${bg};color:${c}">${b.rarity}</span></div>`; }).join('')}</div></section>
       </div>
     </div>
     <section id="map"><h3 class="dsec">Worlds in ${esc(course.code)} <a href="#/map">Open adventure map</a></h3>
@@ -208,32 +265,50 @@ function home() {
   </main></div>`;
   bindTop();
   root.querySelector('.reset').onclick = () => { if (confirm('Erase all progress, XP and flashcard history?')) { store.reset(); home(); } };
-  if (isConfigured()) {
-    const box = root.querySelector('.dlb');
-    leaderboard(getProfile().cls, 50).then((rows) => {
-      if (!box.isConnected) return;
-      if (!rows.length) { box.innerHTML = '<p class="muted small">Nobody here yet. Save your player card in the Duel Arena.</p>'; return; }
-      const ini = (n) => esc((n || '?').trim()[0]?.toUpperCase() || '?');
-      const top = [rows[1], rows[0], rows[2]].map((r, i) => (r ? `<div><span class="sav">${ini(r.name)}</span><div class="dn">${esc(r.name)}</div><div class="ds">${r.xp} XP</div><div class="dstep" style="height:${[70, 100, 52][i]}px">${[2, 1, 3][i]}</div></div>` : '<div></div>')).join('');
-      const k = rows.findIndex((r) => r.me);
-      box.innerHTML = `<div class="dpod">${top}</div>${k >= 0 ? `<div class="drank"><b>#${k + 1}</b><div><strong>You</strong><div class="muted small">${rows[k].xp} XP${k ? ` · ${rows[k - 1].xp - rows[k].xp} behind #${k}` : ' · top of the class'}</div></div></div>` : ''}`;
-    }).catch(() => { if (box.isConnected) box.innerHTML = '<p class="muted small">The leaderboard is offline right now.</p>'; });
-  }
+  const prof = getProfile();
+  mountBoard(root.querySelector('.dlb'), { configured: isConfigured(), load: () => leaderboard(prof.cls, 50), myXP: st.xp, myName: prof.name || 'You', compact: true,
+    cta: prof.name ? '' : `<a class="btn ghost" href="#/arena">${icon('user')} Set up your player card</a>` });
+  maybeWelcome(root, { isNew, go });
+}
+
+// ---- guided first quest ----
+function mapTour() {
+  if (tourStage() !== 'map' || !location.hash.startsWith('#/map')) return;
+  const nx = nextLevel(), w = nx?.w || course.worlds[0], dest = () => document.querySelector(`.adest[data-w="${w.id}"]`);
+  coach([
+    { title: `Step 2: your ${esc(course.code)} world`, text: 'Each island is a region of the course and each glowing marker is a world, one per lecture. Worlds unlock in order as you clear them.' },
+    { target: '.azoom', title: 'Moving around', text: 'Drag to move, scroll or pinch to zoom, and tap an island to fly to it. The compass button resets the view.' },
+    { target: dest, title: 'Your first destination', text: `<b>World ${w.num}: ${esc(w.name)}</b> is open and waiting for you.`, next: 'Open it', onNext: () => dest()?.click(), delay: 450 },
+    { target: '.apanel', title: 'The information panel', text: 'It shows the world’s levels, your stars and its activities: lessons, step puzzles, simulations, real-world missions and a boss battle at the end.', onNext: () => setTour('lesson') },
+    { target: '.apanel .abtns .btn.primary', title: 'Step 3: your first quest', text: 'Tap <b>Start</b> to open your first lesson. Finish it to earn real XP, which appears on your dashboard and map.', next: 'Got it' },
+  ]);
+}
+function celebrateFirstQuest(box, { won, xp }) {
+  if (!won || tourStage() !== 'lesson' || !box) return;
+  setTour('done');
+  box.insertAdjacentHTML('afterbegin', `<div class="fr-cele"><b>🎉 First quest complete!</b><span>You earned <b>+${xp} XP</b>. Your dashboard, level and adventure map now show your progress.</span><a class="btn ghost" href="#/">${icon('home')} See your dashboard</a></div>`);
 }
 
 // ---- subject chooser ----
 function chooser() {
+  const touring = tourStage() === 'pick';
+  if (!courses.length) { root.innerHTML = `${topbar('#/', 'Courses')}<section class="chead"><h2>Courses are unavailable</h2><p class="muted">The course information could not be loaded. Refresh the page; if it keeps happening, reinstall the app from the play link.</p></section>`; bindTop(); return; }
   root.innerHTML = `${topbar('#/', 'Courses')}
     <section class="chead"><h2>Choose your destination</h2><p class="muted">Each course is its own archipelago. XP, streaks and duels are shared across all of them.</p></section>
     <section class="cgrid">${courses.map((c) => {
       const levels = c.worlds.flatMap((w) => w.levels), done = levels.filter((l) => store.level(l.id)?.done).length, p = levels.length ? done / levels.length : 0;
       return `<article class="ccard${c === course ? ' on' : ''}" style="--cc:${c.color}">${landscape(c.id, 'cc-art')}
         <div class="cc-body"><span class="dcode">${esc(c.code)}</span><h3>${esc(c.title)}</h3><p>${esc(c.tagline)}</p>
-          <div class="cc-meta"><span>${icon('map')} ${c.worlds.length} worlds</span><span>${icon('check')} ${done}/${levels.length} levels</span><span>${icon('bolt')} ${courseXP(c)} XP</span></div>
-          <div class="dbar"><i style="width:${p * 100}%;background:${c.color}"></i></div><small class="muted">${Math.round(p * 100)}% complete · ${esc(c.lecturer)}</small>
-          <div class="cc-btns"><a class="btn primary" href="#/course/${c.id}">${icon('play')} ${done ? 'Continue' : 'Start'}</a><a class="btn ghost" href="#/map/${c.id}">${icon('map')} Map</a></div></div></article>`;
+          ${done ? `<div class="cc-meta"><span>${icon('map')} ${c.worlds.length} worlds</span><span>${icon('check')} ${done}/${levels.length} levels</span><span>${icon('bolt')} ${courseXP(c)} XP</span></div>
+          <div class="dbar"><i style="width:${p * 100}%;background:${c.color}"></i></div><small class="muted">${Math.round(p * 100)}% complete · ${esc(c.lecturer)}</small>`
+          : `<div class="cc-meta"><span>${icon('map')} ${c.worlds.length} worlds to explore</span><span>${icon('layers')} ${levels.length} levels</span></div><small class="muted">Follows the lecture slides · ${esc(c.lecturer)}</small>`}
+          <div class="cc-btns"><a class="btn primary cc-go" href="${touring ? `#/map/${c.id}` : `#/course/${c.id}`}">${icon('play')} ${done ? 'Continue' : 'Start exploring'}</a><a class="btn ghost" href="#/map/${c.id}">${icon('map')} Map</a></div></div></article>`;
     }).join('')}</section>`;
   bindTop();
+  if (touring) {
+    root.querySelectorAll('.cc-go').forEach((a) => a.addEventListener('click', () => setTour('map')));
+    coach([{ target: '.ccard', title: 'Step 1: choose your course', text: 'Each course is its own world of islands. Tap <b>Start exploring</b> on the one you want to begin with. You can switch any time.', next: false }]);
+  }
 }
 
 // ---- a world's level path ----

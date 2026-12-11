@@ -81,7 +81,8 @@ function play(root, world, level, opts) {
   const maxHearts = (level.hearts || 3) + (opts.hero === 'knight' ? 1 : 0);
   const life = { fifty: 1, time: 1, hint: opts.hero === 'mage' ? 2 : 1 }; let left = 0, streak = 0, firstRight = 0, graded = 0;
   const qs = new URLSearchParams(location.search);
-  let idx = qs.has('preview') ? Math.min(+qs.get('step') || 0, steps.length - 1) : 0, hearts = maxHearts, mistakes = 0, xpGained = 0, timer = null, finished = false;
+  // resume where the student left off (not for bosses: their questions are shuffled and scored as one fight)
+  let idx = qs.has('preview') ? Math.min(+qs.get('step') || 0, steps.length - 1) : !boss && opts.startAt > 0 ? Math.min(opts.startAt, steps.length - 1) : 0, hearts = maxHearts, mistakes = 0, xpGained = 0, timer = null, finished = false;
 
   const ws = !boss && level.type !== 'project';
   const goals = [...new Set(level.steps.filter((x) => x.type === 'learn').map(h3).filter(Boolean))];
@@ -195,6 +196,7 @@ function play(root, world, level, opts) {
   function show() {
     drawHud();
     if (idx >= steps.length) return finish(true);
+    if (!opts.noTrack) store.touch(level.id, idx, steps.length);
     const step = steps[idx];
     root.__step = step; // used by the self-test
     attempts = 0; answered = false; hintShown = false; answeredNow = false;
@@ -312,6 +314,7 @@ function play(root, world, level, opts) {
     root.querySelector('.again').onclick = () => runLevel(root, world, level, { ...opts, onExit: exitOrig, hero: null });
     root.querySelectorAll('.r2 a').forEach((a2) => a2.addEventListener('click', () => { try { opts.onLeave?.(); } catch { /* ignore */ } }));
     root.querySelector('.cont').onclick = () => onDone(won);
+    try { opts.afterResult?.(root.querySelector('.r2'), { won, xp: xpGained, level, world }); } catch (e) { console.warn(e); }
   }
 
   show();

@@ -19,7 +19,7 @@ test('badges unlock from progress', () => {
   const boss = worlds[0].levels.find((l) => l.type === 'boss');
   Object.assign(st, { xp: 1200, streak: { count: 7 }, levels: { [boss.id]: { done: true, stars: 3 } } });
   const got = Object.fromEntries(badges(st, worlds).map((b) => [b.title, b.got]));
-  assert.ok(got['First steps'] && got['On fire'] && got['Warming up'] && got['Boss slayer'] && got.Powerhouse);
+  assert.ok(got['First steps'] && got['On fire'] && got['Consistent learner'] && got['Perfect thinker'] && got['Boss slayer'] && got.Powerhouse);
   assert.ok(!got.Sharpshooter && !got['Memory master']);
 });
 
@@ -33,4 +33,17 @@ test('missions follow today\'s activity', () => {
   assert.equal(ms[3].href, worlds[0].drills?.length ? `#/drill/${worlds[0].id}` : `#/w/${worlds[0].id}`);
   st.daily.day = '2000-01-01';
   assert.ok(!missions(st, { due: 0, now })[2].done, 'yesterday\'s XP does not count');
+});
+
+test('first-goal achievements: math explorer, code apprentice, perfect thinker', () => {
+  const st = blank(), done = (l, stars = 1) => { st.levels[l.id] = { done: true, stars }; };
+  const math = worlds.filter((w) => /^w\d/.test(w.id)).flatMap((w) => w.levels).slice(0, 5);
+  math.slice(0, 4).forEach((l) => done(l));
+  let got = Object.fromEntries(badges(st, worlds).map((b) => [b.title, b]));
+  assert.ok(!got['Math explorer'].got && got['Math explorer'].have === 4 && !got['Perfect thinker'].got);
+  done(math[4], 3);
+  const c = worlds.filter((w) => /^c\d/.test(w.id)).flatMap((w) => w.levels).find((l) => l.steps?.some((s) => s.type === 'code'));
+  done(c);
+  got = Object.fromEntries(badges(st, worlds).map((b) => [b.title, b]));
+  assert.ok(got['Math explorer'].got && got['Perfect thinker'].got && got['Code apprentice'].got);
 });

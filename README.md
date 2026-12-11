@@ -19,6 +19,8 @@ A learning game for KNUST courses. It follows the course slides topic by topic, 
 
 **Around the game:** a dashboard with real study activity, missions, reminders and achievements; a real-time 3D adventure map (Three.js, vendored, loaded only on the map, with a 2D fallback and a *Lite map* setting); world screens as quest paths with guide characters whose dialogue comes from the lessons; a three-column lesson workspace with an offline study helper (hints, formulas, tips: not AI); RPG boss battles (Knight, Mage or Archer; 50/50, +15 s and hint lifelines); a results screen with new achievements and unlocks; a 🔬 Simulation Lab (`#/simlab`) with every model from the courses; and the 🧪 C Lab as a small IDE (editor, console, debugger, problems).
 
+**No empty screens.** New students get a one-time welcome, a short skippable guide (choose a course → the map → the first destination → its panel → the first lesson → a celebration with the real XP), and friendly first-time messages instead of rows of zeros; each one is replaced by real numbers as soon as there is data. Returning students get a *Continue learning* card that shows the lesson, how far into it they got and when, and a Resume button that reopens it at the step where they stopped. The leaderboard has four states: loading (with a time limit), live rankings, a preview with clearly labelled **AI study buddies** when nobody else is on the board yet (simulated, never shown as real students), and *taking a short break* with a Retry button when the server can't be reached. Code: `js/ui/firstrun.js`, `js/ui/leader.js`, `js/ui/thumbs.js`.
+
 ## Play
     ./play.sh          # starts a local server on port 8251 and opens the browser
 

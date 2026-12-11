@@ -2,13 +2,18 @@
 
 const KEY = 'odequest.v1';
 const DAY = 86400000;
-const blank = () => ({ xp: 0, streak: { count: 0, last: null }, levels: {}, mastery: {}, cards: {}, daily: { day: null, xp: 0 }, activity: {}, last: null });
+const blank = () => ({ xp: 0, streak: { count: 0, last: null }, levels: {}, mastery: {}, cards: {}, daily: { day: null, xp: 0 }, activity: {}, last: null, badges: {} });
 
 const storage = typeof localStorage !== 'undefined' ? localStorage : { getItem: () => null, setItem: () => {} };
 let state = load();
 
 function load() {
-  try { return { ...blank(), ...JSON.parse(storage.getItem(KEY) || '{}') }; } catch { return blank(); }
+  try {
+    const saved = JSON.parse(storage.getItem(KEY) || '{}');
+    // a save from before badge dates were tracked: badges it already has get "earned earlier", not today's date
+    if (Object.keys(saved).length && !('badges' in saved)) saved.badges = null;
+    return { ...blank(), ...saved };
+  } catch { return blank(); }
 }
 function save() { storage.setItem(KEY, JSON.stringify(state)); }
 const dayKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
@@ -55,6 +60,18 @@ export const store = {
     state.last = { id, step, total, at: Date.now(), started: prev?.started || Date.now() };
     save();
   },
+  /**
+   * Record when badges were earned. `titles` = badges currently earned. Saves made before dates were tracked
+   * get at: 0 ("earned earlier") rather than an invented date. Returns the titles that are new since last time.
+   */
+  noteBadges(titles, now = Date.now()) {
+    const first = !state.badges; state.badges ||= {};
+    const fresh = titles.filter((t) => !state.badges[t]);
+    fresh.forEach((t) => { state.badges[t] = { at: first ? 0 : now }; });
+    if (fresh.length || first) save();
+    return first ? [] : fresh;
+  },
+  badgeAt: (title) => state.badges?.[title]?.at ?? null,
   /** all study time ever recorded, in seconds */
   totalSecs: () => Object.values(state.activity || {}).reduce((a, d) => a + (d.secs || 0), 0),
   /** true until the student has done anything at all (drives the first-time states) */

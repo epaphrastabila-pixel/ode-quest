@@ -8,7 +8,7 @@ import { runArena, runBoard } from './modes/duel.js';
 import { playground } from './modes/code.js';
 import { runMap } from './modes/map.js';
 import { syncPlayer, isConfigured, getProfile, leaderboard } from './net/online.js';
-import { badges, missions, DAILY_GOAL } from './engine/badges.js';
+import { badges, missions, nextBadge, DAILY_GOAL } from './engine/badges.js';
 import { icon, installIcons } from './ui/icons.js';
 import { landscape } from './ui/art.js';
 import { createBoard } from './modes/breadboard.js';
@@ -17,6 +17,7 @@ import { portrait, dialogue, GUIDE_BY_COURSE, character } from './ui/characters.
 import { resolveMap } from './content/maps.js';
 import { courseThumb, slopeField } from './ui/thumbs.js';
 import { mountBoard } from './ui/leader.js';
+import { studyChart, radar, badgeShelf, nextAchievement, miniMap, bindTips, countUp, safe } from './ui/dashviz.js';
 import { maybeWelcome, tourStage, setTour, coach } from './ui/firstrun.js';
 installIcons();
 
@@ -148,7 +149,6 @@ function bindTop() {
 }
 
 // ---- home / world map ----
-const RAR = { Common: ['#eef2ff', '#3f51b5'], Rare: ['#ecfdf5', '#047857'], Epic: ['#f3efff', '#5b3fd6'], Legendary: ['#fdf6e3', '#8a5a00'] };
 const bar = (f, c) => `<div class="dbar"><i style="width:${Math.max(0, Math.min(1, f)) * 100}%${c ? `;background:${c}` : ''}"></i></div>`;
 const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const courseXP = (c) => c.worlds.flatMap((w) => w.levels).reduce((a, l) => { const r = store.level(l.id); return a + (r?.done ? 30 + r.stars * 10 : 0); }, 0);
@@ -199,13 +199,21 @@ function continueCard(isNew) {
 /** A stat tile: the real number once there is data, a friendly first-time message until then. */
 const statTile = (ic, has, value, label, emptyTitle, emptyText, tip) => `<div class="dcard dstat${has ? '' : ' empty'}" title="${esc(tip)}"><div class="dic">${icon(ic)}</div><div>${has ? `<b>${value}</b><span>${label}</span>` : `<b class="dempty">${emptyTitle}</b><span>${emptyText}</span>`}</div></div>`;
 
-// achievements a new student can aim for first (titles match js/engine/badges.js)
-const FIRST_GOALS = ['First steps', 'Math explorer', 'Code apprentice', 'Perfect thinker', 'Consistent learner'];
 
-function weekChart(days) {
-  const max = Math.max(30, ...days.map((d) => d.xp)), W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  return `<div class="wk">${days.map((d, i) => { const dt = new Date(d.day + 'T12:00:00'); return `<div class="wkc${i === days.length - 1 ? ' today' : ''}" title="${d.xp} XP · ${d.levels} levels · ${Math.round(d.secs / 60)} min"><span class="wkv">${d.xp || ''}</span><div class="wkb"><i style="height:${(d.xp / max) * 100}%"></i></div><small>${W[dt.getDay()]}</small></div>`; }).join('')}</div>`;
+
+/** Progress of one world for the radar and mini-map: real level records only. */
+function worldInfo(w) {
+  const recs = w.levels.map((l) => store.level(l.id)), done = recs.filter((r) => r?.done).length, stars = worldStars(w), max = w.levels.length * 3;
+  const open = worldUnlocked(w), prev = worldsOf(w)[w.num - 2];
+  const state = w.comingSoon ? 'soon' : !open ? 'locked' : worldDone(w) ? (stars === max ? 'perfect' : 'done') : recs.some(Boolean) ? 'progress' : 'avail';
+  const need = w.comingSoon ? 'This world is not playable yet.' : prev ? `Finish World ${prev.num} (${prev.name}) to unlock: its last level is “${prev.levels[prev.levels.length - 1]?.title || 'the boss'}”.` : '';
+  return { state, done, total: w.levels.length, stars, max, acc: store.mastery(w.id), need };
 }
+// where each badge is earned, for the Next achievement "Go" button
+const badgeHref = (b, nx) => ({ 'Math explorer': '#/course/math251', 'Code apprentice': '#/course/coe281', Builder: '#/course/coe281', 'Memory master': '#/cards', Explorer: '#/map', 'Boss slayer': '#/map' })[b.title] || (nx ? `#/play/${nx.l.id}` : '#/map');
+const SEEN_KEY = 'odequest.dashseen';
+const readSeen = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY) || 'null'); } catch { return null; } };
+const writeSeen = (o) => { try { localStorage.setItem(SEEN_KEY, JSON.stringify(o)); } catch { /* fine */ } };
 
 function home() {
   const st = store.get(), nx = nextLevel(), due = dueCount(), L = levelInfo(st.xp), tx = todayXP(st);
@@ -215,7 +223,10 @@ function home() {
   const m = Object.values(st.mastery).reduce((a, x) => [a[0] + x.right, a[1] + x.total], [0, 0]);
   const weak = open.filter((w) => store.mastery(w.id) !== null).sort((x, y) => store.mastery(x.id) - store.mastery(y.id))[0];
   const ms = missions(st, { due, weakest: weak && store.mastery(weak.id) < 0.8 ? weak : null, lab: course.id === 'coe281', now: Date.now() });
-  const allB = badges(st, courses.flatMap((c) => c.worlds)), got = allB.filter((b) => b.got), soon = allB.filter((b) => !b.got).sort((x, y) => y.have / y.need - x.have / x.need);
+  const allB = badges(st, courses.flatMap((c) => c.worlds)), got = allB.filter((b) => b.got), nextB = nextBadge(allB);
+  const seen = readSeen(), newlyGot = store.noteBadges(got.map((b) => b.title));
+  const popped = seen ? got.filter((b) => (store.badgeAt(b.title) || 0) > seen.t).map((b) => b.title).concat(newlyGot) : [];
+  const today = new Date().toISOString().slice(0, 10), freshToday = !!(seen && seen.day === today && todayXP(st) > (seen.today || 0));
   const wk = store.week(7), wkXP = wk.reduce((a, d) => a + d.xp, 0), wkMin = Math.round(wk.reduce((a, d) => a + d.secs, 0) / 60), activeDays = wk.filter((d) => d.xp).length;
   const streakRisk = st.streak.count > 0 && st.streak.last !== new Date().toISOString().slice(0, 10);
   const reminders = [due && !isNew ? `<a href="#/cards">${icon('cards')}<span><b>${due} flashcard${due > 1 ? 's' : ''} due</b> Review now so they stick.</span></a>` : '', streakRisk ? `<a href="${nx ? `#/play/${nx.l.id}` : '#/'}">${icon('flame')}<span><b>Keep your ${st.streak.count}-day streak</b> Earn some XP today.</span></a>` : ''].filter(Boolean).join('');
@@ -232,28 +243,36 @@ function home() {
       </div></section>
     ${reminders ? `<section class="drem">${reminders}</section>` : ''}
     <section class="dstats">
-      ${statTile('bolt', st.xp > 0, st.xp.toLocaleString(), 'Total XP', 'Your journey begins here!', 'Complete your first lesson to earn XP.', 'Experience points: earned for every correct answer and every level you clear.')}
-      ${statTile('check', done > 0, done, `Lesson${done === 1 ? '' : 's'} completed`, 'Your first lesson awaits.', 'Completed lessons will appear here.', 'Levels you have finished in any course.')}
+      ${statTile('bolt', st.xp > 0, `<span data-count="${st.xp}" data-from="${Math.min(seen?.xp ?? st.xp, st.xp)}">${st.xp.toLocaleString()}</span>`, 'Total XP', 'Your journey begins here!', 'Complete your first lesson to earn XP.', 'Experience points: earned for every correct answer and every level you clear.')}
+      ${statTile('check', done > 0, `<span data-count="${done}" data-from="${Math.min(seen?.done ?? done, done)}">${done}</span>`, `Lesson${done === 1 ? '' : 's'} completed`, 'Your first lesson awaits.', 'Completed lessons will appear here.', 'Levels you have finished in any course.')}
       ${statTile('flame', st.streak.count > 0 && !streakLost, `${st.streak.count} day${st.streak.count === 1 ? '' : 's'}`, 'Current streak', 'Start your learning streak today.', 'Earn XP on consecutive days to build it.', 'Days in a row on which you earned XP.')}
       ${statTile('clock', totalSecs >= 60, fmtTime(totalSecs), 'Study time', 'Your learning hours will appear here.', 'Time spent in lessons is counted automatically.', 'Time spent finishing levels (up to 30 minutes counted per level).')}
     </section>
     <div class="dgrid">
       <div class="dcol">
-        <section class="dcard"><h3>Study activity <small>${wkXP ? `last 7 days · ${wkXP} XP · ${wkMin} min · ${activeDays}/7 active days` : 'last 7 days'}</small></h3>${wkXP ? weekChart(wk) : `<div class="dempty-box">${weekChart(wk)}<div><b>Your learning hours will appear here.</b><span>Each day you study fills a bar with the XP and minutes you earned.</span></div></div>`}</section>
+        <section class="dcard"><h3>Study activity <small>last 7 days</small></h3>
+          ${wkXP || wk.some((d) => d.secs) ? `<div class="scstats"><span title="XP earned in the last 7 days">${icon('bolt')}<b>${wkXP.toLocaleString()}</b> XP</span><span title="Time spent finishing levels">${icon('clock')}<b>${wkMin}</b> min</span><span title="Days with any XP this week">${icon('flame')}<b>${activeDays}</b>/7 active days</span></div>` : ''}
+          ${safe(() => studyChart(wk, { fresh: freshToday, cta: nx ? `#/play/${nx.l.id}` : '#/map' }), 'Study activity')}</section>
         <section class="dcard"><h3>Today's missions</h3><div class="dms">${ms.map((x) => `<div class="dmission${x.done ? ' done' : ''}"><div class="dic">${icon(x.done ? 'check' : x.icon)}</div><div><b>${x.title}</b><p>${x.desc}</p>${bar(x.have / x.need, x.done ? '#10b981' : null)}<div class="dmeta"><span>${x.done ? 'Completed' : `${x.have} / ${x.need}`}</span><span class="dxpl">+${x.xp} XP</span></div></div>${x.done ? '<span class="dgo2 ok">Done</span>' : `<a class="dgo2" href="${x.href}">${x.act}</a>`}</div>`).join('')}</div></section>
-        <section class="dcard"><h3>Exam radar <small title="The share of questions in each world you answered right on the first try">first-try accuracy per world</small></h3>
-          ${m[1] ? '' : `<p class="dnote">${icon('target')} Answer your first questions and this radar shows how exam-ready you are in each world, so you know what to revise.</p>`}
-          <div class="rbars${m[1] ? '' : ' faded'}">${course.worlds.filter((w) => !w.comingSoon).map((w) => { const v = store.mastery(w.id); return `<div class="rb"><span>${w.icon}</span><div class="rtrack"><div style="width:${v === null ? 0 : v * 100}%;background:${v === null ? 'transparent' : v < 0.6 ? '#d64545' : v < 0.8 ? '#e9b949' : '#10b981'}"></div></div><small>${v === null ? '—' : Math.round(v * 100) + '%'}</small></div>`; }).join('')}</div>
+        <section class="dcard"><h3>Exam radar <small>readiness per world: levels completed and first-try accuracy</small></h3>
+          ${(() => { const live = course.worlds.filter((w) => !w.comingSoon), cleared = live.filter(worldDone).length; return m[1] || cleared ? `<p class="dnote">${icon('target')} ${cleared} of ${live.length} worlds completed${m[1] ? ` · ${Math.round((m[0] / m[1]) * 100)}% of all questions right first try` : ''}.</p>` : `<p class="dnote">${icon('target')} Each ring fills as you clear a world's levels. Open worlds start at 0%; locked ones show what unlocks them.</p>`; })()}
+          ${safe(() => radar(course.worlds.map((w) => ({ w, ...worldInfo(w) }))), 'Exam radar')}
           ${weak ? `<a class="dlink" href="${weak.drills?.length ? `#/drill/${weak.id}` : `#/w/${weak.id}`}">Recommended: practise ${esc(weak.name)} ${icon('play')}</a>` : ''}</section>
       </div>
       <div class="dcol">
         <section class="dcard"><h3>${isNew ? 'Choose your destination' : 'Your courses'} <a href="#/courses">All courses</a></h3>${courses.length ? `<div class="dcourses">${courses.map((c) => { const p = coursePct(c), started = c.worlds.some((w) => w.levels.some((l) => store.level(l.id))); return `<a class="dcrs${c === course ? ' on' : ''}" href="#/course/${c.id}" style="--cc:${c.color}"><span class="dcode">${esc(c.code)}</span><span class="dct"><b>${esc(c.title)}</b>${started ? `${bar(p, c.color)}<small>${Math.round(p * 100)}% · ${courseXP(c)} XP</small>` : `<small>${esc(c.tagline)}</small><small class="dstart">${c.worlds.length} worlds · Start exploring →</small>`}</span></a>`; }).join('')}</div>` : '<p class="muted small">Course information could not be loaded. Refresh the page; if it keeps happening, reinstall the app from the play link.</p>'}</section>
         <section class="dcard"><h3>Top learners ${isConfigured() ? '<a href="#/board">Leaderboard</a>' : ''}</h3><div class="dlb"></div></section>
-        <section class="dcard"><h3>${got.length ? `Achievements <small>${got.length} of ${allB.length}</small>` : 'Your first achievement is waiting.'}</h3>${got.length ? '' : '<p class="dnote">Locked badges show how to earn them. Each one unlocks the moment you reach it.</p>'}<div class="dbadges">${(got.length ? [...got.slice(-2), ...soon].slice(0, 4) : FIRST_GOALS.map((t) => allB.find((b) => b.title === t)).filter(Boolean)).map((b) => { const [bg, c] = RAR[b.rarity]; return `<div class="dbadge${b.got ? '' : ' locked'}" title="${esc(b.desc)}"><div class="dic" style="background:${bg};color:${c}">${b.got ? '' : `<i class="dlock">${icon('lock')}</i>`}${icon(b.icon)}</div><b>${b.title}</b><small>${b.got ? b.desc : `${esc(b.desc)}${b.have ? ` · ${b.have} / ${b.need}` : ''}`}</small><span class="drar" style="background:${bg};color:${c}">${b.rarity}</span></div>`; }).join('')}</div></section>
+        <section class="dcard"><h3>Achievements <small>${got.length} of ${allB.length} earned</small></h3>
+          ${got.length ? '' : '<p class="dnote">Your first achievement is waiting. Hover or tap a badge to see how to earn it.</p>'}
+          ${safe(() => badgeShelf(allB, { at: store.badgeAt, popped }) + nextAchievement(nextB, nextB && badgeHref(nextB, nx)), 'Achievements')}</section>
       </div>
     </div>
     <section id="map"><h3 class="dsec">Worlds in ${esc(course.code)} <a href="#/map">Open adventure map</a></h3>
-      <a class="dmapcta" href="#/map">${landscape(course.id, 'dm-art')}<div><b>Explore the ${esc(course.code)} archipelago</b><small>Every world as a place on the map, with your stars and what to do next.</small></div><em>${icon('map')} Open map</em></a>
+      ${safe(() => { const mp = resolveMap(course), live = course.worlds.filter((w) => !w.comingSoon), cleared = live.filter(worldDone).length, starsGot = live.reduce((a, w) => a + worldStars(w), 0), starsMax = live.reduce((a, w) => a + w.levels.length * 3, 0);
+        const lw = st.last && findLevel(st.last.id), lastIsland = lw && lw.course === course ? mp.islands.find((x) => x.worlds.includes(lw.world.id))?.id : null;
+        const fresh = new Set(course.worlds.filter((w) => w.num > 1 && worldUnlocked(w) && !w.levels.some((l) => store.level(l.id))).map((w) => w.id));
+        const summary = isNew ? `<b>${esc(course.code)} archipelago</b><span>${live.length} worlds to discover · World 1 is open</span>` : `<b>${esc(course.code)} archipelago</b><span>${cleared}/${live.length} worlds cleared · ★ ${starsGot}/${starsMax}${nx ? ` · next: World ${nx.w.num}` : ' · all open worlds cleared'}</span>`;
+        return miniMap(mp, worldInfo, { next: nx?.w || null, lastIsland, fresh, isNew, summary }); }, 'The map preview')}
       <details class="dlist"><summary>List view</summary><div class="map">${course.worlds.map((w) => {
         const op = worldUnlocked(w), max = w.levels.length * 3, sr = worldStars(w), dn = worldDone(w);
         return `<a class="world ${op ? '' : 'locked'} ${dn ? 'done' : ''}" ${op ? `href="#/w/${w.id}"` : ''} style="--wc:${w.color}">
@@ -268,6 +287,8 @@ function home() {
   const prof = getProfile();
   mountBoard(root.querySelector('.dlb'), { configured: isConfigured(), load: () => leaderboard(prof.cls, 50), myXP: st.xp, myName: prof.name || 'You', compact: true,
     cta: prof.name ? '' : `<a class="btn ghost" href="#/arena">${icon('user')} Set up your player card</a>` });
+  bindTips(root); countUp(root);
+  writeSeen({ t: Date.now(), xp: st.xp, done, day: today, today: todayXP(st) });
   maybeWelcome(root, { isNew, go });
 }
 

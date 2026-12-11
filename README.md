@@ -21,6 +21,8 @@ A learning game for KNUST courses. It follows the course slides topic by topic, 
 
 **No empty screens.** New students get a one-time welcome, a short skippable guide (choose a course → the map → the first destination → its panel → the first lesson → a celebration with the real XP), and friendly first-time messages instead of rows of zeros; each one is replaced by real numbers as soon as there is data. Returning students get a *Continue learning* card that shows the lesson, how far into it they got and when, and a Resume button that reopens it at the step where they stopped. The leaderboard has four states: loading (with a time limit), live rankings, a preview with clearly labelled **AI study buddies** when nobody else is on the board yet (simulated, never shown as real students), and *taking a short break* with a Retry button when the server can't be reached. Code: `js/ui/firstrun.js`, `js/ui/leader.js`, `js/ui/thumbs.js`.
 
+**A dashboard that shows the journey.** Study activity is a line chart of real XP per day (hover a day for its date, XP, minutes and activities), the Exam radar is a ring per world (levels completed, first-try accuracy, and what unlocks a locked world), the badge collection shows every achievement with its requirement and the date it was earned, plus the closest one to unlock next, and a light SVG mini-map of the course archipelago marks completed, open, locked, new and recommended worlds (the full 3D map only loads on the map screen). Code: `js/ui/dashviz.js`.
+
 ## Play
     ./play.sh          # starts a local server on port 8251 and opens the browser
 

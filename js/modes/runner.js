@@ -289,6 +289,7 @@ function play(root, world, level, opts) {
     } else sfx('lose');
     const secs = Math.round((Date.now() - t0) / 1000), acc = graded ? Math.round((firstRight / graded) * 100) : null;
     const newBadges = opts.allWorlds ? badges(store.get(), opts.allWorlds).filter((b) => b.got && !beforeBadges.includes(b.title)) : [];
+    if (opts.allWorlds) store.noteBadges(badges(store.get(), opts.allWorlds).filter((b) => b.got).map((b) => b.title)); // earned-on dates
     const newOpen = (opts.unlockedIds?.() || []).filter((id) => !beforeOpen.includes(id)).map((id) => opts.allWorlds.find((w) => w.id === id)).filter(Boolean);
     const li = world.levels.indexOf(level), nextL = world.levels[li + 1], nextW = newOpen[0];
     const nextHref = won ? (nextL ? `#/play/${nextL.id}` : nextW ? `#/w/${nextW.id}` : null) : null;

@@ -47,3 +47,12 @@ test('first-goal achievements: math explorer, code apprentice, perfect thinker',
   got = Object.fromEntries(badges(st, worlds).map((b) => [b.title, b]));
   assert.ok(got['Math explorer'].got && got['Perfect thinker'].got && got['Code apprentice'].got);
 });
+
+test('next badge: closest to unlocking first, never an earned one', async () => {
+  const { nextBadge } = await import('../js/engine/badges.js');
+  const st = blank();
+  assert.equal(nextBadge(badges(st, worlds)).title, 'First steps');
+  Object.assign(st, { streak: { count: 2 }, levels: { 'w1-1': { done: true, stars: 1 } } });
+  assert.equal(nextBadge(badges(st, worlds)).title, 'Consistent learner'); // 2/3 beats 1/5
+  assert.equal(nextBadge(badges(st, worlds).map((b) => ({ ...b, got: true }))), null);
+});

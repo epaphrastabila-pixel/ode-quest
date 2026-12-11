@@ -16,19 +16,26 @@ export function badges(st, worlds) {
   const mathDone = doneIn(/^[wd]\d/), codeDone = levels.filter((l) => /^c\d/.test(l.id) && st.levels?.[l.id]?.done && l.steps?.some((s) => s.type === 'code' || s.type === 'predict')).length;
   const cards = Object.keys(st.cards || {}).length, streak = st.streak?.count || 0, xp = st.xp || 0;
   return [
-    ['play', 'First steps', 'Complete your first lesson', 'Common', done, 1],
-    ['star', 'Perfect thinker', 'Earn your first perfect (3★) score', 'Common', perfect, 1],
-    ['flame', 'Consistent learner', 'Keep a 3-day learning streak', 'Common', streak, 3],
-    ['book', 'Math explorer', 'Complete 5 mathematics lessons (MATH 251 or COE 253)', 'Rare', mathDone, 5],
-    ['code', 'Code apprentice', 'Complete your first C programming challenge', 'Rare', codeDone, 1],
-    ['flame', 'On fire', '7-day streak', 'Rare', streak, 7],
-    ['target', 'Sharpshooter', '10 perfect (3★) levels', 'Rare', perfect, 10],
-    ['swords', 'Boss slayer', 'Beat a boss battle', 'Rare', bosses, 1],
-    ['map', 'Explorer', 'Clear a whole world', 'Epic', cleared, 1],
-    ['cards', 'Memory master', 'Study 50 flashcards', 'Epic', cards, 50],
-    ['code', 'Builder', 'Finish a coding project', 'Epic', projects, 1],
-    ['bolt', 'Powerhouse', 'Earn 1,000 XP', 'Legendary', xp, 1000],
-  ].map(([icon, title, desc, rarity, have, need]) => ({ icon, title, desc, rarity, have: Math.min(have, need), need, got: have >= need }));
+    ['play', 'First steps', 'Complete your first lesson', 'Common', done, 1, 'lesson'],
+    ['star', 'Perfect thinker', 'Earn your first perfect (3★) score', 'Common', perfect, 1, 'perfect level'],
+    ['flame', 'Consistent learner', 'Keep a 3-day learning streak', 'Common', streak, 3, 'day streak'],
+    ['book', 'Math explorer', 'Complete 5 mathematics lessons (MATH 251 or COE 253)', 'Rare', mathDone, 5, 'math lessons'],
+    ['code', 'Code apprentice', 'Complete your first C programming challenge', 'Rare', codeDone, 1, 'C challenge'],
+    ['flame', 'On fire', '7-day streak', 'Rare', streak, 7, 'day streak'],
+    ['target', 'Sharpshooter', '10 perfect (3★) levels', 'Rare', perfect, 10, 'perfect levels'],
+    ['swords', 'Boss slayer', 'Beat a boss battle', 'Rare', bosses, 1, 'boss'],
+    ['map', 'Explorer', 'Clear a whole world', 'Epic', cleared, 1, 'world'],
+    ['cards', 'Memory master', 'Study 50 flashcards', 'Epic', cards, 50, 'flashcards'],
+    ['code', 'Builder', 'Finish a coding project', 'Epic', projects, 1, 'project'],
+    ['bolt', 'Powerhouse', 'Earn 1,000 XP', 'Legendary', xp, 1000, 'XP'],
+  ].map(([icon, title, desc, rarity, have, need, unit]) => ({ icon, title, desc, rarity, unit, have: Math.min(have, need), need, got: have >= need }));
+}
+
+/** The badge to aim for next: the closest to unlocking (largest fraction done), then the smallest goal. null when all are earned. */
+export function nextBadge(list) {
+  const left = list.map((b, i) => ({ b, i })).filter((x) => !x.b.got);
+  left.sort((x, y) => y.b.have / y.b.need - x.b.have / x.b.need || x.b.need - y.b.need || x.i - y.i);
+  return left[0]?.b || null;
 }
 
 /** ctx: { worlds (this course, unlocked), due, weakest: world|null, lab: bool, now } */

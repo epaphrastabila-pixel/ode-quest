@@ -44,6 +44,17 @@ export const MAPS = {
       { id: 'castle', name: 'Programming Castle', intro: 'Pointers and strings: the inner keep, where memory itself is the treasure.', x: 470, y: 740, w: 440, h: 250, rot: -2, z: 4, art: ['mountains', 'crystals', 'city'], kit: ['peak', 'crystals', 'rocks'], building: 'castle', guide: 'Regent', top: '#f472b6', side: '#1f2937', rim: '#fbcfe8', float: [8, 10], worlds: ['c10', 'c11'], dest: { c10: [0.3, 0.55], c11: [0.72, 0.45] } },
     ],
   },
+  ee271: {
+    w: 1600, h: 1000, zoom: { min: 0.8, max: 2.6 }, start: [800, 500],
+    env: { sky: ['#1a0f08', '#7c2d12', '#fbbf24'], ocean: ['#f59e0b', '#451a03'], stars: 50, clouds: 4, speed: 1, light: 1, deco: 'tech' },
+    islands: [
+      { id: 'foundry', name: 'Silicon Foundry', intro: 'Where devices begin: band gaps, carriers, doping and the PN junction.', x: 300, y: 300, w: 430, h: 250, rot: -2, z: 2, art: ['city', 'crystals', 'mountains'], kit: ['crystals', 'rocks', 'pylons'], building: 'factory', guide: 'Spark', top: '#fbbf24', side: '#57534e', rim: '#fde68a', float: [6, 8], worlds: ['e1', 'e2'], dest: { e1: [0.28, 0.55], e2: [0.72, 0.45] } },
+      { id: 'delta', name: 'Diode Delta', intro: 'One-way valves for current: rectifiers, filters, regulators and your first breadboard build.', x: 800, y: 220, w: 360, h: 220, rot: 2, z: 3, art: ['trees', 'circuits'], kit: ['forest', 'waterfall', 'rocks'], building: 'lab', guide: 'Spark', top: '#f87171', side: '#44403c', rim: '#fecaca', float: [7, 9], worlds: ['e3'], dest: { e3: [0.5, 0.5] } },
+      { id: 'towers', name: 'Transistor Towers', intro: 'BJTs, amplifiers, JFETs and MOSFETs: the devices that switch and amplify.', x: 1260, y: 420, w: 460, h: 270, rot: -3, z: 2, art: ['city', 'circuits', 'towers'], kit: ['pylons', 'houses', 'crystals'], building: 'tower', guide: 'Spark', top: '#a78bfa', side: '#292524', rim: '#ddd6fe', float: [5, 7], worlds: ['e4', 'e5', 'e6', 'e7'], dest: { e4: [0.18, 0.55], e5: [0.42, 0.38], e6: [0.62, 0.6], e7: [0.84, 0.42] } },
+      { id: 'observatory', name: 'Op-Amp Observatory', intro: 'Feedback turns a huge-gain amplifier into precise gains, integrators and more.', x: 1000, y: 780, w: 360, h: 220, rot: 2, z: 4, art: ['observatory', 'mountains'], kit: ['peak', 'rocks'], building: 'observatory', guide: 'Spark', top: '#818cf8', side: '#3f3f46', rim: '#c7d2fe', float: [8, 10], worlds: ['e8'], dest: { e8: [0.5, 0.5] } },
+      { id: 'photon', name: 'Photon Fields', intro: 'Light and power: Schottky diodes, solar cells, photodetectors, thermistors and thyristors.', x: 470, y: 760, w: 430, h: 250, rot: -2, z: 4, art: ['trees', 'crystals', 'gates'], kit: ['forest', 'crystals', 'waterfall'], building: 'castle', guide: 'Spark', top: '#facc15', side: '#44403c', rim: '#fef08a', float: [8, 10], worlds: ['e9', 'e10'], dest: { e9: [0.3, 0.55], e10: [0.72, 0.45] } },
+    ],
+  },
 };
 
 /** Generic map for a course with no entry above: worlds spread over 4 auto-placed islands. */

@@ -25,6 +25,7 @@ function answer(root, step, correct) {
   const q = (s) => root.querySelector(s);
   const fire = (el) => el.dispatchEvent(new Event('input'));
   switch (step.type) {
+    case 'circuit': root.querySelector('.bb').__board.load(correct ? step.solution : (step.wrong || []), step.supply); break;
     case 'mcq': root.querySelector(`.opt[data-i="${correct ? step.answer : (step.answer + 1) % step.options.length}"]`).click(); break;
     case 'input': { const i = q('.minput input'); i.value = correct ? (step.expr ?? (step.set ? (step.ordered ? [...step.set] : [...step.set].reverse()).join(', ') : String(step.nums ? step.nums[0] : step.num))) : '12345'; fire(i); break; }
     case 'mn': { const [M, N] = root.querySelectorAll('.minput input'); M.value = correct ? step.f : '1'; N.value = '-1'; fire(M); fire(N); break; }
@@ -287,7 +288,7 @@ export async function selftest({ route } = {}) {
   // every main screen renders (in the real #app) with its key parts
   if (route && !only) {
     const app = document.getElementById('app'), keep = [...app.childNodes];
-    const screens = [['#/', '.dhero2'], ['#/courses', '.ccard'], ['#/map', '.adest'], ['#/lab', '.cpg'], ['#/cards', '.runner, .result'], ['#/arena', '.stop'], [`#/w/${courses[0].worlds[0].id}`, '.node'], ['#/course/coe281', '.dhero2'], [`#/play/${courses[0].worlds[0].levels[0].id}`, '.wsgrid .wssteps li.cur'], [`#/cards/${courses[0].worlds[0].id}`, '.flashcard']];
+    const screens = [['#/', '.dhero2'], ['#/courses', '.ccard'], ['#/map', '.adest'], ['#/lab', '.cpg'], ['#/cards', '.runner, .result'], ['#/arena', '.stop'], [`#/w/${courses[0].worlds[0].id}`, '.node'], ['#/course/coe281', '.dhero2'], [`#/play/${courses[0].worlds[0].levels[0].id}`, '.wsgrid .wssteps li.cur'], [`#/cards/${courses[0].worlds[0].id}`, '.flashcard'], ['#/elab', '.bbsvg .part']];
     for (const [h, sel] of screens) {
       const log = [];
       try { history.replaceState(null, '', h); route(); await tick(40); if (!app.querySelector(sel)) log.push(`missing ${sel}`); if (!app.querySelector('.sside') && !h.startsWith('#/cards') && !h.startsWith('#/play')) log.push('no sidebar'); }

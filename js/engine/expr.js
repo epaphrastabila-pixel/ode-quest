@@ -210,12 +210,17 @@ export function equivalent(userSrc, answerSrc, vars = [], { ranges = {}, rel = 1
 
 /** Evaluate a numeric answer like "7/4", "ln(1.25)" or "10/sin(sqrt3 pi/2)". */
 export function numberValue(src) {
+  // scientific notation for number answers: 1.5e10, 4.3E-3, 2.2 x 10^5 (not used in symbolic expressions)
+  src = String(src).replace(/(\d(?:\.\d*)?|\.\d+)[eE]([+-]?\d+)(?![\d.])/g, '($1*10^($2))').replace(/(\d)\s*[xX]\s*10\s*\^/g, '$1*10^');
   const v = evaluate(parse(src, []), {});
   if (!Number.isFinite(v)) throw new ExprError('That does not give a finite number');
   return v;
 }
 
-export function numberMatches(src, target, { tol, rel = 1e-4 } = {}) {
+export function numberMatches(src, target, { tol, rel } = {}) {
   const v = numberValue(src);
-  return tol !== undefined ? Math.abs(v - target) <= tol : closeEnough(v, target, rel, 1e-9);
+  if (tol !== undefined) return Math.abs(v - target) <= tol;
+  // a step's own `rel` is a true relative tolerance (engineering answers span many orders of magnitude)
+  if (rel !== undefined) return Math.abs(v - target) <= rel * Math.abs(target) + 1e-15;
+  return closeEnough(v, target, 1e-4, 1e-9);
 }

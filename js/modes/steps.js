@@ -1,5 +1,6 @@
 // Renderers for each step type. Each returns { el, check(), answer, after?() }.
 // check() → { ok, msg } ; ctx.ready(bool) enables the Check button.
+import { createBoard } from './breadboard.js';
 import { rich, tex } from '../engine/tex.js';
 import { parse, toTex, equivalent, numberMatches, ExprError } from '../engine/expr.js';
 import { plot } from '../engine/plot.js';
@@ -108,8 +109,8 @@ function input(step, ctx) {
           ok = step.ordered ? got.length === want.length && got.every((g, i) => numberMatches(g, want[i], { tol: step.tol })) : got.length === want.length && got.every((g) => { const k = want.findIndex((n) => numberMatches(g, n, { tol: step.tol })); if (k < 0) return false; want.splice(k, 1); return true; });
           if (!ok && got.length !== step.set.length) return { ok: false, retryable: got.length < step.set.length, msg: `Enter ${step.set.length} values separated by commas.` };
         }
-        else if (step.nums) ok = step.nums.some((n) => numberMatches(v, n, { tol: step.tol }));
-        else ok = numberMatches(v, step.num, { tol: step.tol });
+        else if (step.nums) ok = step.nums.some((n) => numberMatches(v, n, { tol: step.tol, rel: step.rel }));
+        else ok = numberMatches(v, step.num, { tol: step.tol, rel: step.rel });
         return { ok, msg: ok ? null : step.hint };
       } catch (e) {
         return { ok: false, retryable: true, msg: e instanceof ExprError ? `⚠️ ${e.message}` : 'Could not read your answer' };
@@ -325,6 +326,22 @@ function tt(step, ctx) {
   };
 }
 
-export const STEP_TYPES = { learn, mcq, input, mn, sort, fit, sim, lab, order, tt, code: codeStep, predict: predictStep };
+/** Build a circuit on the breadboard; step.goal(result, board) → {ok, msg}. */
+function circuit(step, ctx) {
+  const el = h(`<div class="q">${rich(step.q)}</div>`);
+  const board = createBoard({ parts: step.parts || [], supply: step.supply ?? 5, tools: step.tools });
+  el.appendChild(board.el);
+  return {
+    el,
+    after: () => ctx.ready(true),
+    check() { const r = board.result(); if (!r?.ok) return { ok: false, retryable: true, msg: r?.error || 'The circuit could not be solved.' }; return step.goal(r, board); },
+    lock() { board.lock(); },
+    reset() {},
+    reveal() { if (step.solution) board.load(step.solution, step.supply); },
+    answer: rich(step.show || 'See the example circuit now on the board.'),
+  };
+}
+
+export const STEP_TYPES = { learn, mcq, input, mn, sort, fit, sim, lab, order, tt, code: codeStep, predict: predictStep, circuit };
 /** 'gen' steps create a fresh question: step.make(rand) returns a normal step */
 export const resolveStep = (s, rand = Math.random) => (s.type === 'gen' ? { ...s.make(rand), generated: true } : s);

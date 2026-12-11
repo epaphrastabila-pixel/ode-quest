@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 REPORT="$(mktemp)"; PROF="$(mktemp -d "$HOME/snap/firefox/common/odeq-st-XXXX")"
 python3 tools/devserver.py 8252 "$REPORT" & SRV=$!
 python3 tools/mocksupa.py 8253 & MOCK=$!
+printf 'user_pref("webgl.force-enabled", true);\nuser_pref("webgl.disabled", false);\n' > "$PROF/user.js"
 sleep 1
 timeout 900 firefox --headless --no-remote --profile "$PROF" "http://127.0.0.1:8252/index.html?selftest&static&mock=http://127.0.0.1:8253${ONLY:+&only=$ONLY}" >/dev/null 2>&1 & FF=$!
 for i in $(seq 1 890); do [ -s "$REPORT" ] && break; sleep 1; done

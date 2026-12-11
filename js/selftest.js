@@ -220,7 +220,7 @@ export async function selftest({ route } = {}) {
     const unlocked = (w) => !w.comingSoon && (w.num === 1 || done(c.worlds[w.num - 2]));
     const stars = (w) => w.levels.reduce((a, l) => a + (store.level(l.id)?.stars || 0), 0);
     try {
-      runMap(root, { course: c, allWorlds: courses.flatMap((x) => x.worlds), worldUnlocked: unlocked, worldDone: done, worldStars: stars, header: () => '<header class="top"><button class="mute"></button></header>', bindTop: () => {}, go: () => {} });
+      runMap(root, { course: c, allWorlds: courses.flatMap((x) => x.worlds), worldUnlocked: unlocked, worldDone: done, worldStars: stars, header: () => '<header class="top"><button class="mute"></button></header>', bindTop: () => {}, go: () => {}, mode: '2d' });
       await tick(30);
       const ds = [...root.querySelectorAll('.adest')];
       if (ds.length !== c.worlds.length) log.push(`map shows ${ds.length} of ${c.worlds.length} worlds`);
@@ -232,6 +232,34 @@ export async function selftest({ route } = {}) {
     } catch (e) { log.push(`exception: ${e.message}`); }
     root.remove();
     rows.push({ id: `map-${c.id}`, title: 'Adventure map', steps: 0, stars: log.length ? 0 : 3, log });
+  }
+  // 3D map smoke test (only where this browser has WebGL; otherwise the 2D fallback above is what users get)
+  if (!only) {
+    const log = [], root = document.createElement('div'); root.style.cssText = 'width:900px;height:700px;position:relative'; host.appendChild(root);
+    const c = courses.find((x) => x.id === 'coe281'); let ready = null;
+    try {
+      const yes = () => true;
+      const stop = runMap(root, { course: c, allWorlds: c.worlds, worldUnlocked: yes, worldDone: () => false, worldStars: () => 0, header: () => '<header class="top"><button class="mute"></button></header>', bindTop: () => {}, go: () => {}, mode: '3d', on3d: (p) => { ready = p; } });
+      const api = await ready;
+      if (api) {
+        const st3 = api.stats();
+        if (st3.islands !== 5) log.push(`3D: ${st3.islands} islands, want 5`);
+        if (st3.landmarks !== c.worlds.length) log.push(`3D: ${st3.landmarks} landmarks for ${c.worlds.length} worlds`);
+        await tick(120);
+        if (root.querySelectorAll('.a3labels .adest').length !== c.worlds.length) log.push('3D: world labels missing');
+        root.querySelector('.a3isl').click(); await tick(30);
+        if (!api.focused() || root.querySelector('.aback').hidden) log.push('3D: island focus / back button failed');
+        if (!root.querySelector('.abody h2')?.textContent.includes('Computer Village')) log.push('3D: location panel did not open');
+        root.querySelector('.a3labels .adest').click(); await tick(30);
+        if (!root.querySelector('.apanel a[href^="#/w/"]')) log.push('3D: world panel has no world link');
+        root.querySelector('.aback').click(); await tick(30);
+        if (api.focused()) log.push('3D: back to world map failed');
+      } else log.push('(no WebGL in this browser: 2D fallback used)');
+      stop();
+    } catch (e) { log.push(`exception: ${e.message}`); }
+    root.remove();
+    rows.push({ id: log[0]?.startsWith('(') ? 'map-3d-nowebgl' : 'map-3d', title: 'Adventure map 3D', steps: 0, stars: log.length && !log[0].startsWith('(') ? 0 : 3, log: log.filter((x) => !x.startsWith('(')) });
+    if (log[0]?.startsWith('(')) console.log(log[0]);
   }
   // every main screen renders (in the real #app) with its key parts
   if (route && !only) {

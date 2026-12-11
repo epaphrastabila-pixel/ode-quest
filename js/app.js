@@ -6,6 +6,7 @@ import { runFlashcards } from './modes/flashcards.js';
 import { isMuted, setMuted } from './engine/sfx.js';
 import { runArena, runBoard } from './modes/duel.js';
 import { playground } from './modes/code.js';
+import { runMap } from './modes/map.js';
 import { syncPlayer, isConfigured, getProfile, leaderboard } from './net/online.js';
 import { badges, missions, DAILY_GOAL } from './engine/badges.js';
 
@@ -60,6 +61,7 @@ function route() {
   if (page === 'arena') return runArena(root, chrome);
   if (page === 'board') return runBoard(root, chrome);
   if (page === 'lab') return labScreen();
+  if (page === 'map') { if (arg) setCourse(arg); return runMap(root, { course, allWorlds: courses.flatMap((c) => c.worlds), worldUnlocked, worldDone, worldStars, header: topbar, bindTop, go }); }
   if (page === 'cards') return runFlashcards(root, unlockedWorlds(), { onExit: () => go('#/') });
   home();
 }
@@ -109,7 +111,7 @@ function home() {
   const weak = open.filter((w) => store.mastery(w.id) !== null).sort((x, y) => store.mastery(x.id) - store.mastery(y.id))[0];
   const ms = missions(st, { due, weakest: weak && store.mastery(weak.id) < 0.8 ? weak : null, lab: course.id === 'coe281', now: Date.now() });
   const bd = badges(st, courses.flatMap((c) => c.worlds)).sort((x, y) => y.got - x.got).slice(0, 6);
-  const NAV = [['#/', '🏠', 'Dashboard'], ['#/', '🗺️', 'My worlds', 'map'], ['#/cards', '🃏', 'Flashcards'], ['#/arena', '⚔️', 'Duel arena'], ...(isConfigured() ? [['#/board', '🏆', 'Leaderboard']] : []), ...(course.id === 'coe281' ? [['#/lab', '🧪', 'C Lab']] : []), ['#/courses', '📚', 'Subjects']];
+  const NAV = [['#/', '🏠', 'Dashboard'], ['#/map', '🗺️', 'Adventure map'], ['#/cards', '🃏', 'Flashcards'], ['#/arena', '⚔️', 'Duel arena'], ...(isConfigured() ? [['#/board', '🏆', 'Leaderboard']] : []), ...(course.id === 'coe281' ? [['#/lab', '🧪', 'C Lab']] : []), ['#/courses', '📚', 'Subjects']];
   root.innerHTML = `<div class="dash">
   <aside class="dside">
     <div class="dbrand"><b>∂y</b>Quest</div>
@@ -147,13 +149,14 @@ function home() {
         </div>
       </div>
       <section id="map"><h3 class="dsec">My worlds <a href="#/courses">All subjects (${courses.length})</a></h3>
-      <div class="map">${course.worlds.map((w) => {
+      <a class="dmapcta" href="#/map"><span>🏝️</span><div><b>Explore the ${course.code} adventure map</b><small>Fly over the floating islands: every world, your stars and what to do next.</small></div><em>Open map ▶</em></a>
+      <details class="dlist"><summary>List view</summary><div class="map">${course.worlds.map((w) => {
         const op = worldUnlocked(w), max = w.levels.length * 3, sr = worldStars(w), dn = worldDone(w);
         return `<a class="world ${op ? '' : 'locked'} ${dn ? 'done' : ''}" ${op ? `href="#/w/${w.id}"` : ''} style="--wc:${w.color}">
           <div class="wicon">${op || dn ? w.icon : '🔒'}</div>
           <div class="winfo"><div class="wnum">World ${w.num}${dn ? ' · ✅ cleared' : ''}</div><b>${w.name}</b><span>${w.blurb}</span>
           ${w.comingSoon ? '<em class="soon">Coming soon</em>' : `<div class="wprog"><div style="width:${max ? (sr / max) * 100 : 0}%"></div></div><small>★ ${sr}/${max}</small>`}</div></a>`;
-      }).join('')}</div></section>
+      }).join('')}</div></details></section>
       <footer class="foot">Built for KNUST students · content follows the ${course.code} lecture slides (${course.lecturer}) · <button class="linkish reset">Reset progress</button></footer>
     </main>
   </div></div>`;

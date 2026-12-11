@@ -13,6 +13,7 @@ import { createClient } from './net/supa.js';
 import { SUPABASE } from './net/config.js';
 import { rows as ttRows, evalF } from './engine/discrete.js';
 import { run as runC } from './engine/c.js';
+import { runMap } from './modes/map.js';
 
 const KEY = 'odequest.v1';
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
@@ -212,6 +213,26 @@ export async function selftest() {
   const mock = new URLSearchParams(location.search).get('mock');
   const duels = !only || only === 'duels' ? await playDuels(host, mock) : { log: [] };
   if (!only || only === 'duels') rows.push({ id: mock ? 'duels+net' : 'duel-ghost', title: 'Duel Arena', steps: 0, stars: duels.log.length ? 0 : 3, log: duels.log });
+  // adventure maps: every world shown with the right state; panels and controls open
+  if (!only) for (const c of courses) {
+    const log = [], root = document.createElement('div'); root.style.cssText = 'width:900px;height:700px;position:relative'; host.appendChild(root);
+    const done = (w) => w.levels.length > 0 && !!store.level(w.levels.at(-1).id)?.done;
+    const unlocked = (w) => !w.comingSoon && (w.num === 1 || done(c.worlds[w.num - 2]));
+    const stars = (w) => w.levels.reduce((a, l) => a + (store.level(l.id)?.stars || 0), 0);
+    try {
+      runMap(root, { course: c, allWorlds: courses.flatMap((x) => x.worlds), worldUnlocked: unlocked, worldDone: done, worldStars: stars, header: () => '<header class="top"><button class="mute"></button></header>', bindTop: () => {}, go: () => {} });
+      await tick(30);
+      const ds = [...root.querySelectorAll('.adest')];
+      if (ds.length !== c.worlds.length) log.push(`map shows ${ds.length} of ${c.worlds.length} worlds`);
+      for (const d of ds) { const w = c.worlds.find((x) => x.id === d.dataset.w); if (unlocked(w) === (d.classList.contains('locked') || d.classList.contains('soon'))) log.push(`${w.id}: lock state wrong`); if (done(w) && !(d.classList.contains('done') || d.classList.contains('perfect'))) log.push(`${w.id}: not shown as completed`); }
+      ds[0].click(); await tick();
+      if (root.querySelector('.apanel').hidden || !root.querySelector('.apanel a[href^="#/"]')) log.push('world panel did not open with a link');
+      for (const b of root.querySelectorAll('.actl')) { b.click(); await tick(); if (root.querySelector('.apanel').hidden || !root.querySelector('.abody h2')) log.push(`control ${b.dataset.p} did not open`); }
+      if (!root.querySelector('.astage').style.transform.includes('scale')) log.push('map not scaled');
+    } catch (e) { log.push(`exception: ${e.message}`); }
+    root.remove();
+    rows.push({ id: `map-${c.id}`, title: 'Adventure map', steps: 0, stars: log.length ? 0 : 3, log });
+  }
   // restore the real player's save
   if (saved === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, saved);
   store.reload();

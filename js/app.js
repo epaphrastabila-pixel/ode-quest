@@ -11,11 +11,14 @@ import { syncPlayer, isConfigured, getProfile, leaderboard } from './net/online.
 import { badges, missions, DAILY_GOAL } from './engine/badges.js';
 import { icon, installIcons } from './ui/icons.js';
 import { landscape } from './ui/art.js';
+import { portrait, dialogue, GUIDE_BY_COURSE, character } from './ui/characters.js';
+import { resolveMap } from './content/maps.js';
 installIcons();
 
 const root = document.getElementById('app');
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const TYPE_ICON = { quest: '📖', puzzle: '🧩', sim: '🔬', mission: '🕵️', boss: '👹', project: '🛠️', lab: '🧪' };
+const TYPE_IC = { quest: 'book', puzzle: 'layers', sim: 'flask', mission: 'compass', boss: 'swords', project: 'code', lab: 'chip' };
 const TYPE_NAME = { quest: 'Lesson', puzzle: 'Step puzzle', sim: 'Simulation', mission: 'Real-world mission', boss: 'Boss battle', project: 'Project: build & run', lab: 'Coding lab' };
 
 // ---- unlock rules ---- (?preview in the URL unlocks everything, for lecturers/testing)
@@ -206,21 +209,35 @@ function chooser() {
 // ---- a world's level path ----
 function worldScreen(w) {
   if (!w || !worldUnlocked(w)) return go('#/');
+  const recs = w.levels.map((l) => store.level(l.id)), doneN = recs.filter((r) => r?.done).length, stars = worldStars(w), max = w.levels.length * 3;
+  const cur = w.levels.findIndex((l, i) => levelUnlocked(w, i) && !store.level(l.id)?.done), next = cur >= 0 ? w.levels[cur] : null;
+  const island = resolveMap(course).islands.find((s) => s.worlds.includes(w.id));
+  const guide = character(island?.guide) ? island.guide : GUIDE_BY_COURSE[course.id] || 'Byte', g = character(guide);
+  const lines = dialogue(w, next, doneN), nw = course.worlds[w.num];
+  const X = [22, 50, 78, 50], ROW = 128, n = w.levels.length + 1, H = n * ROW;
+  const pos = (i) => [X[i % 4], i * ROW + ROW / 2];
+  const pathD = Array.from({ length: n }, (_, i) => pos(i)).map(([x, y], i, a) => (i ? `C${a[i - 1][0]} ${a[i - 1][1] + ROW / 2} ${x} ${y - ROW / 2} ${x} ${y}` : `M${x} ${y}`)).join('');
+  const doneUpTo = Math.max(0, recs.reduce((k, r, i) => (r?.done ? i + 1 : k), 0));
   root.innerHTML = `
     ${topbar('#/map', `${course.code} · World ${w.num}`)}
-    <section class="whead" style="--wc:${w.color}">
-      <div class="wbig">${w.icon}</div>
-      <div><div class="wnum">World ${w.num}</div><h1>${w.name}</h1><p>${rich(w.blurb)}</p><div class="src">📑 ${w.source}</div></div>
+    <section class="wban" style="--wc:${w.color}">${landscape(course.id, 'wb-art')}
+      <div class="wb-in"><div class="wb-l"><span class="wb-tag">${island ? `${esc(island.name)} · ` : ''}World ${w.num}</span><h2>${w.icon} ${esc(w.name)}</h2><p>${rich(w.blurb)}</p>
+        <div class="wb-stats"><span>${icon('check')} ${doneN}/${w.levels.length} levels</span><span>${icon('star')} ${stars}/${max} stars</span><span>${icon('book')} ${esc(w.source)}</span></div>
+        <div class="dbar"><i style="width:${max ? (stars / max) * 100 : 0}%;background:var(--gold)"></i></div>
+        <div class="dbtns">${next ? `<a class="btn primary" href="#/play/${next.id}">${icon('play')} ${doneN ? 'Continue' : 'Start'}: ${esc(next.title)}</a>` : ''}${w.drills?.length ? `<a class="btn glass" href="#/drill/${w.id}">${icon('target')} Practice drill</a>` : ''}<a class="btn glass" href="#/map">${icon('map')} Map</a></div></div>
+      <aside class="guide" style="--cb:${g.color}">${portrait(guide)}<div><b>${guide}</b><small>${esc(g.role)}</small>${lines.map((t) => `<p>${esc(t)}</p>`).join('')}</div></aside></div>
     </section>
-    ${w.drills?.length ? `<a class="tile drill" href="#/drill/${w.id}" style="margin:0 0 14px"><div class="ti">🎲</div><div><b>Practice drill</b><span>10 brand-new questions every time: train the method, not the memory. Unlimited.</span></div></a>` : ''}
-    <section class="path" style="--wc:${w.color}">
+    <section class="qpath" style="--wc:${w.color};height:${H}px">
+      <svg class="qline" viewBox="0 0 100 ${H}" preserveAspectRatio="none" aria-hidden="true"><path d="${pathD}" class="qbase"/><path d="${pathD}" class="qdone" style="stroke-dasharray:${doneUpTo / (n - 1) * 100} 100" pathLength="100"/></svg>
       ${w.levels.map((l, i) => {
-        const open = levelUnlocked(w, i), rec = store.level(l.id);
-        return `<a class="node ${l.type} ${open ? '' : 'locked'} ${rec?.done ? 'done' : ''} ${i % 2 ? 'r' : 'l'}" ${open ? `href="#/play/${l.id}"` : ''}>
-          <div class="bubble">${open ? TYPE_ICON[l.type] : '🔒'}</div>
-          <div class="ninfo"><small>${TYPE_NAME[l.type]}</small><b>${l.title}</b><span>${l.desc || ''}</span>
-          ${rec?.done ? `<div class="stars sm">${[1, 2, 3].map((s) => `<span class="${s <= rec.stars ? 'on' : ''}">★</span>`).join('')}</div>` : ''}</div></a>`;
+        const open = levelUnlocked(w, i), rec = recs[i], [x, y] = pos(i);
+        const st = !open ? 'locked' : rec?.done ? (rec.stars >= 3 ? 'perfect done' : 'done') : i === cur ? 'current' : 'avail';
+        return `<a class="node qn ${l.type} ${st} ${x > 60 ? 'lft' : 'rgt'}" style="left:${x}%;top:${y}px" ${open ? `href="#/play/${l.id}"` : ''} aria-label="${esc(l.title)}${open ? '' : ' (locked)'}">
+          <span class="portal">${open ? icon(TYPE_IC[l.type] || 'play') : icon('lock')}</span>
+          <span class="qcard"><small>${i + 1} · ${TYPE_NAME[l.type]}${i === cur ? ' · up next' : ''}</small><b>${esc(l.title)}</b>${open ? `<span>${l.desc || ''}</span>` : `<span class="qlock">Unlocks after “${esc(w.levels[i - 1].title)}”</span>`}
+          ${rec?.done ? `<span class="stars sm">${[1, 2, 3].map((s) => `<span class="${s <= rec.stars ? 'on' : ''}">★</span>`).join('')}</span>` : ''}</span></a>`;
       }).join('')}
+      ${(() => { const [x, y] = pos(w.levels.length), clear = doneN === w.levels.length; return `<div class="qn qgoal ${clear ? 'done' : ''} ${x > 60 ? 'lft' : 'rgt'}" style="left:${x}%;top:${y}px"><span class="portal">${icon('trophy')}</span><span class="qcard"><small>World reward</small><b>${clear ? 'World cleared' : 'Clear the world'}</b><span>${nw ? `${clear ? 'Unlocked' : 'Unlocks'} World ${nw.num}: ${esc(nw.name)}` : 'Completes the course map'} · counts toward the Explorer badge</span></span></div>`; })()}
     </section>`;
   bindTop();
 }

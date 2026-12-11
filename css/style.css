@@ -570,3 +570,46 @@ table.tt th.goal { color: var(--accent); } table.tt .g { color: var(--muted); }
 .actl { background: rgba(255, 255, 255, .94); color: var(--navy); border: 1px solid rgba(255, 255, 255, .6); box-shadow: 0 10px 24px rgba(0, 0, 0, .25); display: grid; place-items: center; width: 52px; height: 52px; }
 .actl .ic { width: 24px; height: 24px; } .actl:hover { background: #fff; color: var(--violet); }
 .azoom .ic, .aclose .ic { width: 18px; height: 18px; }
+
+/* ---------- world screen: banner, guide, quest path ---------- */
+.wban { position: relative; overflow: hidden; border-radius: 24px; color: #fff; background: var(--navy); margin: 8px 0 18px; box-shadow: 0 18px 40px rgba(15, 26, 61, .22); }
+.wb-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wban::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(10, 16, 40, .93), rgba(10, 16, 40, .72) 55%, rgba(10, 16, 40, .35)); }
+.wb-in { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: 22px; padding: clamp(18px, 3vw, 30px); align-items: start; }
+.wb-tag { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.wb-l h2 { margin: 6px 0; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.02em; } .wb-l p { color: #cfd3e8; margin: 0 0 12px; }
+.wb-stats { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: #cfd3e8; } .wb-stats span { display: inline-flex; gap: 6px; align-items: center; } .wb-stats .ic { width: 15px; height: 15px; }
+.wban .dbar { background: rgba(255, 255, 255, .16); max-width: 420px; }
+.guide { display: flex; gap: 12px; align-items: flex-start; background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .16); border-radius: 18px; padding: 14px; backdrop-filter: blur(6px); }
+.guide .cport { width: 78px; height: 66px; flex: none; }
+.guide b { display: block; font-size: 16px; } .guide small { color: var(--gold); font-size: 12px; } .guide p { margin: 6px 0 0; font-size: 14px; color: #e3e6f3; line-height: 1.45; }
+.qpath { position: relative; margin: 0 0 40px; }
+.qline { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.qline path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.qbase { stroke: #dcd9ea; stroke-width: 10; stroke-dasharray: 2 16; } .qdone { stroke: var(--gold); stroke-width: 6; }
+.qn { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); }
+.qn.lft { flex-direction: row-reverse; text-align: right; }
+.qn .portal { position: relative; width: 66px; height: 66px; flex: none; border-radius: 50%; display: grid; place-items: center; color: #fff; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--wc) 70%, #fff), var(--wc)); box-shadow: 0 0 0 5px #fff, 0 0 0 7px color-mix(in srgb, var(--wc) 40%, transparent), 0 12px 24px rgba(15, 22, 48, .2); transition: transform .2s; }
+.qn .portal .ic { width: 28px; height: 28px; }
+.qn:hover .portal { transform: scale(1.08); }
+.qn .qcard { position: absolute; left: 80px; width: min(250px, 36vw); background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; box-shadow: var(--shadow); display: grid; gap: 2px; }
+.qn.lft .qcard { left: auto; right: 80px; }
+.qcard small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; } .qcard b { font-size: 15px; line-height: 1.25; } .qcard > span { font-size: 13px; color: var(--muted); }
+.qn.boss .portal { width: 78px; height: 78px; background: radial-gradient(circle at 35% 30%, #f87171, #b91c1c); }
+.qn.current .portal { animation: qpulse 2s ease-in-out infinite; } .qn.current .qcard { border-color: var(--violet); box-shadow: 0 0 0 3px rgba(109, 93, 252, .15), var(--shadow); }
+@keyframes qpulse { 50% { box-shadow: 0 0 0 5px #fff, 0 0 0 14px color-mix(in srgb, var(--wc) 25%, transparent), 0 12px 24px rgba(15, 22, 48, .2); } }
+.qn.done .portal { background: radial-gradient(circle at 35% 30%, #6ee7b7, #059669); }
+.qn.perfect .portal { background: radial-gradient(circle at 35% 30%, #fde68a, #d4a017); }
+.qn.locked { cursor: default; } .qn.locked .portal { background: #cfd2de; color: #6b7280; box-shadow: 0 0 0 5px #fff, 0 6px 14px rgba(15, 22, 48, .1); } .qn.locked .qcard { opacity: .75; }
+.qlock { font-style: italic; }
+.qgoal .portal { background: radial-gradient(circle at 35% 30%, #c4b5fd, #6d5dfc); } .qgoal.done .portal { background: radial-gradient(circle at 35% 30%, #fde68a, #d4a017); }
+@media (max-width: 900px) { .wb-in { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) {
+  .qpath { height: auto !important; display: grid; gap: 14px; padding-left: 8px; } .qline { display: none; }
+  .qpath::before { content: ''; position: absolute; left: 40px; top: 20px; bottom: 20px; width: 4px; background: #e4e1f0; border-radius: 2px; }
+  .qn, .qn.lft { position: relative; left: auto !important; top: auto !important; transform: none; flex-direction: row; text-align: left; }
+  .qn .qcard, .qn.lft .qcard { position: static; width: auto; flex: 1; }
+}
+.static .qn.current .portal { animation: none; }
+.aguide { display: flex; gap: 10px; align-items: flex-start; background: #f5f3ff; border-radius: 14px; padding: 10px; margin: 10px 0; }
+.aguide .cport { width: 64px; height: 54px; flex: none; } .aguide b { display: block; } .aguide small { color: var(--violet); font-size: 12px; } .aguide p { margin: 4px 0 0; font-size: 13px; }

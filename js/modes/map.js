@@ -7,6 +7,7 @@ import { badges } from '../engine/badges.js';
 import { isMuted, setMuted } from '../engine/sfx.js';
 import { icon } from '../ui/icons.js';
 import { mount3D, webglOK } from './map3d.js';
+import { portrait, character, dialogue } from '../ui/characters.js';
 
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const PREF = 'odequest.mapprefs';
@@ -145,6 +146,7 @@ export function runMap(root, ctx) {
     const goals = ws.flatMap((w) => w.levels.flatMap((l) => (l.steps || []).filter((st) => st.type === 'learn').map((st) => (/<h3>(.*?)<\/h3>/.exec(st.html || '') || [])[1]).filter(Boolean))).filter((t, i, a) => a.indexOf(t) === i).slice(0, 6);
     open(`<div class="ahead"><span>${icon('map')}</span><div><small>${esc(course.code)} · location${s2.guide ? ` · guide: ${esc(s2.guide)}` : ''}</small><h2>${esc(s2.name)}</h2></div></div>
       ${s2.intro ? `<p>${esc(s2.intro)}</p>` : ''}
+      ${character(s2.guide) ? (() => { const w0 = ws.find((w) => ['avail', 'progress'].includes(info(w).state)) || ws[0], f0 = info(w0); return `<div class="aguide">${portrait(s2.guide)}<div><b>${esc(s2.guide)}</b><small>${esc(character(s2.guide).role)}</small><p>${esc(dialogue(w0, f0.next, f0.done)[f0.next ? 1 : 0])}</p></div></div>`; })() : ''}
       <div class="astats"><div><b>${ws.length}</b><span>world${ws.length > 1 ? 's' : ''}</span></div><div><b>${xpGot}</b><span>XP earned</span></div><div><b>${xpMax}</b><span>XP available</span></div></div>
       ${goals.length ? `<h3 class="ah3">What you'll learn</h3><ul class="agoals">${goals.map((g) => `<li>${g}</li>`).join('')}</ul>` : ''}
       <h3 class="ah3">Worlds here</h3><ul class="alist">${ws.map((w) => { const f = info(w); return `<li><button class="linkish" data-w="${w.id}">${f.state === 'locked' ? icon('lock') : w.icon} World ${w.num}: ${esc(w.name)}</button> <small>${label[f.state]}${f.max ? ` · ★ ${f.stars}/${f.max}` : ''}</small></li>`; }).join('')}</ul>`);

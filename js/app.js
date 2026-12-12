@@ -7,7 +7,9 @@ import { isMuted, getSound, setSound, sfx, installClickSounds, ambient, refreshA
 import { runArena, runBoard } from './modes/duel.js';
 import { playground } from './modes/code.js';
 import { runMap } from './modes/map.js';
-import { syncPlayer, isConfigured, getProfile, leaderboard } from './net/online.js';
+import { syncPlayer, isConfigured, getProfile, leaderboard, accountsAvailable, isSignedIn, isGuest, account, startupAccount, cloudStatus, completeFromLink, authError, signOut as accountSignOut, updateAccount, setNewPassword } from './net/online.js';
+import { runTitle, enter } from './modes/title.js';
+import { avatar, avatarPicker } from './ui/avatars.js';
 import { badges, missions, nextBadge, cardStatus, DAILY_GOAL } from './engine/badges.js';
 import { icon, installIcons } from './ui/icons.js';
 import { landscape } from './ui/art.js';
@@ -61,6 +63,8 @@ function route() {
   window.scrollTo(0, 0);
   if (page === 'w') { const c = courseOfWorld(arg); if (c && c !== course) setCourse(c.id); return worldScreen(course.worlds.find((w) => w.id === arg)); }
   if (page === 'courses') return chooser();
+  if (page === 'welcome') { const n = titleNotice; titleNotice = ''; return runTitle(root, { view: arg || 'signin', go, notice: n, course }); }
+  if (page === 'account') return accountScreen();
   if (page === 'course') { setCourse(arg); return go('#/'); }
   if (page === 'drill') {
     const c = courseOfWorld(arg); if (c && c !== course) setCourse(c.id);
@@ -138,7 +142,7 @@ function sidebar() {
   const cur = NAV.filter(([href]) => href !== '#/' && h.startsWith(href)).map(([href]) => href)[0] || (h === '#/' || h === '' ? '#/' : null);
   return `<aside class="sside"><a class="sbrand" href="#/"><b>∂y</b><span>ODE Quest</span></a>
     <nav class="snav" aria-label="Main">${NAV.map(([href, ic, t]) => `<a href="${href}"${href === cur ? ' aria-current="page"' : ''}>${icon(ic)}<span>${t}</span></a>`).join('')}</nav>
-    <a class="sme" href="#/arena"><span class="sav">${esc((name[0] || 'P').toUpperCase())}</span><span><b>${esc(name)}</b><small>Level ${L.level} · ${esc(course.code)}</small></span></a></aside>`;
+    ${(() => { const a = account(), p = getProfile(); return `<a class="sme" href="#/account" aria-label="Your Explorer: ${esc(a?.name || p.name || 'Guest Explorer')}">${avatar(a?.avatar || p.avatar || 'explorer', 'sav2')}<span><b>${esc(a?.name || p.name || 'Guest Explorer')}</b><small>${a ? `Level ${L.level} · ${esc(course.code)}` : `Guest · Level ${L.level}`}</small></span></a>`; })()}</aside>`;
 }
 /** crumbs: [[href, label], …, [null, current]]: real links for every step except the current page */
 function topbar(back, title = '', crumbs = null) {
@@ -457,5 +461,58 @@ function worldScreen(w) {
   lp.addEventListener('keydown', (e) => { if (e.key === 'Escape') lp.querySelector('.lpclose').click(); });
 }
 
+// ---- accounts: title screen, email links, sign-out ----
+let titleNotice = '';
+const QUIET_TITLE = PREVIEW || new URLSearchParams(location.search).has('selftest'); // lecturers' previews and the self-test skip the title screen
+const needsTitle = () => !QUIET_TITLE && accountsAvailable() && !isSignedIn() && !isGuest();
+addEventListener('odq:signedout', () => { titleNotice = 'Your sign-in has expired. Please sign in again.'; go('#/welcome'); });
+async function boot() {
+  const h = location.hash;
+  // links in Supabase emails come back as #access_token=…&type=recovery|signup, or #error=…&error_description=…
+  if (/access_token=|error_description=/.test(h)) {
+    const p = Object.fromEntries(new URLSearchParams(h.replace(/^#\/?/, '')));
+    history.replaceState(null, '', `${location.pathname}${location.search}#/welcome`);
+    if (p.error_description) { titleNotice = authError({ message: p.error_description }); return route(); }
+    try { return (await completeFromLink(p)) === 'recovery' ? go('#/welcome/reset') : enter(root, Promise.resolve(), { go, course }); }
+    catch (e) { titleNotice = authError(e); return route(); }
+  }
+  startupAccount().then((changed) => { if (changed && onDash()) home(); }).catch(() => { /* offline: the device copy is used */ });
+  if (needsTitle() && !location.hash.startsWith('#/welcome')) history.replaceState(null, '', `${location.pathname}${location.search}#/welcome`);
+  route();
+}
+
+// ---- Your Explorer: avatar, name, passcode, sign out (or, for a guest, create an account / sign in) ----
+function accountScreen() {
+  const a = account(), p = getProfile(), cur = a?.avatar || p.avatar || 'explorer', name = a?.name || p.name || '';
+  root.innerHTML = `${topbar('#/', 'Your Explorer')}<section class="acct">
+    <div class="acct-card">${avatar(cur, 'big')}<div><small>${a ? 'Explorer account' : 'Guest Explorer'}</small><h2>${esc(name || 'Explorer')}</h2><p class="muted">${a ? esc(a.email) : 'Progress is saved on this device only.'}</p></div></div>
+    <form class="acct-box acct-prof" novalidate><h3>Identity</h3>${avatarPicker('avatar', cur)}
+      <label class="acct-f"><span>Explorer name</span><input name="name" maxlength="24" value="${esc(name)}" autocomplete="nickname"></label>
+      <button class="btn primary" type="submit">Save</button> <span class="acct-msg" role="status"></span></form>
+    ${a ? `<form class="acct-box acct-pass" novalidate><h3>Change passcode</h3>
+        <label class="acct-f"><span>New passcode (at least 8 characters)</span><input name="pass" type="password" autocomplete="new-password" minlength="8"></label>
+        <button class="btn ghost" type="submit">Update passcode</button> <span class="acct-msg" role="status"></span></form>
+      <div class="acct-box"><h3>Cloud save</h3><p class="muted">Your XP, stars, streak, flashcards and achievements are backed up to your account and follow you to any device you sign in on.</p>${cloudStatus() ? `<p class="acct-warn">${icon('globe')} ${esc(cloudStatus())} Your progress is kept on this device meanwhile.</p>` : ''}
+        <button class="btn ghost acct-out">${icon('back')} Sign out</button><p class="muted small">Signing out saves your progress and removes it from this device.</p></div>`
+    : accountsAvailable() ? `<div class="acct-box"><h3>Keep your progress everywhere</h3><p class="muted">Create an Explorer account to back up your progress and continue on any device. Everything you've earned here comes with you.</p>
+        <a class="btn primary" href="#/welcome/signup">Create your Explorer Account</a> <a class="btn ghost" href="#/welcome">Sign in</a></div>` : ''}
+  </section>`;
+  bindTop();
+  const prof = root.querySelector('.acct-prof');
+  prof.onsubmit = async (e) => {
+    e.preventDefault(); const m = prof.querySelector('.acct-msg'), nm = prof.name.value.trim(), av = prof.querySelector('[name=avatar]:checked')?.value;
+    if (!nm) { m.textContent = 'Please enter a name.'; return; }
+    try { await updateAccount({ name: nm, avatar: av }); syncPlayer(); m.textContent = 'Saved.'; accountScreen(); } catch (err) { m.textContent = authError(err); }
+  };
+  const pass = root.querySelector('.acct-pass');
+  if (pass) pass.onsubmit = async (e) => {
+    e.preventDefault(); const m = pass.querySelector('.acct-msg'), v = pass.pass.value;
+    if (v.length < 8) { m.textContent = 'Your passcode must be at least 8 characters long.'; return; }
+    try { await setNewPassword(v); pass.reset(); m.textContent = 'Passcode updated.'; } catch (err) { m.textContent = authError(err); }
+  };
+  const out = root.querySelector('.acct-out');
+  if (out) out.onclick = async () => { out.disabled = true; out.textContent = 'Saving and signing out…'; await accountSignOut(); titleNotice = 'You have signed out. See you soon, Explorer!'; go('#/welcome'); };
+}
+
 if (new URLSearchParams(location.search).has('selftest')) import('./selftest.js').then((m) => m.selftest({ route }));
-else route();
+else boot();

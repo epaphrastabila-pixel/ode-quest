@@ -123,3 +123,17 @@ test('every world has a story introduction, and stories only name real worlds', 
   for (const id of Object.keys(STORIES)) assert.ok(ids.has(id), `story for unknown world ${id}`);
   for (const w of worlds) if (STORIES[w.id]) assert.ok(STORIES[w.id].length < 420, `${w.id} story is concise`);
 });
+
+test('merging two saves of one student never loses earned progress', async () => {
+  const { mergeProgress } = await import('../js/engine/store.js');
+  const a = { ...blank(), xp: 300, levels: { 'w1-1': { done: true, stars: 2, at: 10 } }, cards: { f1: { reps: 1, due: 5 } }, streak: { count: 2, last: '2026-12-10', best: 4 }, activity: { '2026-12-10': { xp: 50, levels: 1, secs: 60 } }, badges: { 'First steps': { at: 100 } } };
+  const b = { ...blank(), xp: 250, levels: { 'w1-1': { done: true, stars: 3, at: 20 }, 'w1-2': { done: true, stars: 1, at: 30 } }, cards: { f1: { reps: 3, due: 9 }, f2: { reps: 1, due: 1 } }, streak: { count: 1, last: '2026-12-11', best: 1 }, activity: { '2026-12-10': { xp: 80, levels: 0, secs: 10 } }, badges: { 'First steps': { at: 50 }, Explorer: { at: 70 } } };
+  const m = mergeProgress(a, b);
+  assert.equal(m.xp, 300);
+  assert.deepEqual(m.levels['w1-1'], { done: true, stars: 3, at: 10 }); assert.ok(m.levels['w1-2'].done);
+  assert.equal(m.cards.f1.reps, 3); assert.ok(m.cards.f2);
+  assert.deepEqual(m.streak, { count: 1, last: '2026-12-11', best: 4 });
+  assert.deepEqual(m.activity['2026-12-10'], { xp: 80, levels: 1, secs: 60 });
+  assert.equal(m.badges['First steps'].at, 50); assert.equal(m.badges.Explorer.at, 70);
+  assert.deepEqual(mergeProgress(a, null), a); assert.deepEqual(mergeProgress(null, b), b);
+});

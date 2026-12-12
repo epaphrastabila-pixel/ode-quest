@@ -80,3 +80,44 @@ test('duel question pools, scoring and winner rules', () => {
   assert.equal(winner({ host: { score: 300, ms: 9 }, guest: { score: 300, ms: 9 } }), 'draw');
   assert.equal(winner({ host: { score: 0, ms: 0 }, guest: null }), null);
 });
+
+test('Explorer accounts: sign up, sign in, cloud save, guest hand-over, password reset', async () => {
+  await post('/__mock/reset');
+  // a guest plays first: anonymous account on the leaderboard
+  const dev = player();
+  await dev.rpc('save_player', { p_name: 'Esi', p_class: '', p_xp: 140, p_stars: 6 });
+  const guestUid = dev.userId;
+  await assert.rejects(dev.rpc('load_progress'), /Sign in to use your cloud save/, 'guests have no cloud save');
+  // she creates an account on the same device (the client replaces the guest session)
+  const r = await dev.signUp({ email: 'esi@example.com', password: 'longenough', data: { name: 'Esi', avatar: 'mage' } });
+  assert.ok(r.session && dev.session.anon === false && dev.session.email === 'esi@example.com' && dev.session.meta.avatar === 'mage');
+  assert.deepEqual(await dev.rpc('claim_player', { p_old: guestUid }), { ok: true, claimed: true });
+  let board = await dev.rpc('leaderboard', { p_class: '', p_limit: 50 });
+  assert.equal(board.length, 1); assert.ok(board[0].me && board[0].xp === 140, 'the guest entry now belongs to the account');
+  assert.equal(await dev.rpc('load_progress'), null);
+  await dev.rpc('save_progress', { p_data: { xp: 140, levels: { 'w1-1': { done: true, stars: 3 } } } });
+  // a second device signs in and gets the same progress
+  const phone = player();
+  await assert.rejects(phone.signInWithPassword({ email: 'esi@example.com', password: 'wrong-pass' }), /Invalid login credentials/);
+  await assert.rejects(phone.signInWithPassword({ email: 'nobody@example.com', password: 'wrong-pass' }), /Invalid login credentials/, 'same error: no account enumeration');
+  await phone.signInWithPassword({ email: 'ESI@example.com ', password: 'longenough' });
+  assert.equal((await phone.rpc('load_progress')).levels['w1-1'].stars, 3);
+  // a duplicate sign-up is refused without creating anything
+  await assert.rejects(player().signUp({ email: 'esi@example.com', password: 'whatever12' }), /already registered/);
+  // password reset: same answer for any email, the link signs her in, she sets a new passcode
+  assert.deepEqual(await player().recover('nobody@example.com'), {});
+  assert.deepEqual(await player().recover('esi@example.com'), {});
+  const link = await (await fetch(URL + '/__mock/last_link')).json();
+  const laptop = player();
+  await laptop.adoptSession(link);
+  assert.equal(laptop.session.email, 'esi@example.com');
+  await laptop.updateUser({ password: 'brand-new-pass' });
+  await assert.rejects(player().signInWithPassword({ email: 'esi@example.com', password: 'longenough' }), /Invalid login credentials/);
+  await player().signInWithPassword({ email: 'esi@example.com', password: 'brand-new-pass' });
+  // sign out ends the session on the server too
+  await laptop.logout(); assert.equal(laptop.session, null);
+  // projects that require email confirmation: no session until confirmed, and sign-in says so
+  await fetch(URL + '/__mock/confirm', { method: 'POST', headers: { apikey: 'x' }, body: JSON.stringify({ on: true }) });
+  assert.deepEqual(await player().signUp({ email: 'kojo@example.com', password: 'longenough' }), { confirm: true });
+  await assert.rejects(player().signInWithPassword({ email: 'kojo@example.com', password: 'longenough' }), /Email not confirmed/);
+});

@@ -57,3 +57,33 @@ they press **Join**. Both get the same 5 questions with a 60-second clock each; 
 | *The Supabase key was rejected* | Re-copy the anon/publishable key (step 4) |
 | *No connection to the game server* | Check the Project URL and your internet |
 | Free projects pause after 1 week with no use | Supabase dashboard → **Restore project** |
+
+## Explorer accounts (email + passcode, cloud save)
+
+Guests keep playing exactly as before. Accounts add a cloud save, so a student's progress follows them to any device.
+One-time setup in the Supabase dashboard (about 10 minutes):
+
+1. **Database:** SQL Editor → New query → paste all of `supabase/accounts.sql` → **Run** (after `schema.sql`; safe to re-run).
+2. **Email sign-in:** Authentication → Sign In / Providers → **Email**: enabled. Set **Minimum password length** to **8**
+   (the game asks for 8). Keep **Allow anonymous sign-ins** on: guests and duels use it.
+3. **Links back to the game:** Authentication → URL Configuration → **Site URL**:
+   `https://epaphrastabila-pixel.github.io/ode-quest/`, and add the same address (plus `http://localhost:8251/**` if you play
+   locally with `./play.sh`) under **Redirect URLs**. Reset and confirmation emails open the game at that address.
+4. **Emails that reach students:** Supabase's built-in email sender is meant for testing. It is heavily rate-limited, and on
+   current projects it only delivers to members of your Supabase team. For students to receive confirmation and reset
+   emails, connect your own sender: Authentication → Emails → **SMTP Settings** (a free Brevo or Resend account works).
+   - With SMTP set up: keep **Confirm email** on (recommended).
+   - Without SMTP: turn **Confirm email** off so students can sign up and play immediately. Password-reset emails will
+     not reach them until SMTP is set up.
+
+What the game does with accounts:
+- Progress is merged, never overwritten: signing in on a device that already has progress keeps the best of both
+  (higher stars, further flashcard reviews, the larger XP total, earliest badge dates).
+- A guest's leaderboard entry and duel record move into their new account (`claim_player`).
+- "Keep me logged in" off: the session ends when the browser closes, and that device's copy of the progress is removed
+  the next time the game starts (it is safe in the cloud).
+- Signing out saves to the cloud first, then removes the progress from the device.
+- Error messages never reveal whether an email has an account.
+
+Tests: `npm test` runs the whole account flow against `tools/mocksupa.py` (sign-up, sign-in, wrong passcode, reset
+link, cloud save, guest hand-over, email confirmation). The self-test never contacts the real project.

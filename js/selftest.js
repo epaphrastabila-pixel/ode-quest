@@ -195,6 +195,10 @@ export async function selftest({ route } = {}) {
   const app = document.getElementById('app');
   const saved = localStorage.getItem(KEY), savedCourse = localStorage.getItem('odequest.course'), wasMuted = isMuted();
   localStorage.removeItem(KEY); store.reload(); setMuted(true); // start from a truly empty save
+  // never talk to the real Supabase project: the whole run uses the mock (or a dead address when there is none)
+  const NET = ['odequest.online', 'odequest.auth'], savedNet = NET.map((k) => localStorage.getItem(k));
+  const mockAt = new URLSearchParams(location.search).get('mock');
+  localStorage.setItem('odequest.online', JSON.stringify({ url: mockAt || 'http://127.0.0.1:9', key: 'selftest-anon' })); localStorage.removeItem('odequest.auth');
   app.innerHTML = '<h2 style="padding:20px">Running self-test…</h2><div id="st-host" style="position:absolute;left:-9999px;width:430px"></div>';
   const host = document.getElementById('st-host');
   const rows = [];
@@ -309,6 +313,7 @@ export async function selftest({ route } = {}) {
     history.replaceState(null, '', '#/'); app.replaceChildren(...keep);
   }
   // restore the real player's save
+  NET.forEach((k, i) => (savedNet[i] === null ? localStorage.removeItem(k) : localStorage.setItem(k, savedNet[i])));
   if (saved === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, saved);
   if (savedCourse === null) localStorage.removeItem('odequest.course'); else localStorage.setItem('odequest.course', savedCourse);
   store.reload();

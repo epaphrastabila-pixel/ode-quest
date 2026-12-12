@@ -15,7 +15,37 @@ function load() {
     return { ...blank(), ...saved };
   } catch { return blank(); }
 }
-function save() { storage.setItem(KEY, JSON.stringify(state)); }
+const listeners = new Set();
+function save() { storage.setItem(KEY, JSON.stringify(state)); listeners.forEach((f) => { try { f(state); } catch { /* a listener must never break saving */ } }); }
+
+/**
+ * Merge two saves of the same student (e.g. this device and the cloud). Nothing earned is ever lost:
+ * completed levels keep the higher stars, flashcards keep the further-along review, each day's activity keeps the
+ * larger numbers, badges keep the earliest date, the streak keeps the later/longer one. Total XP is the larger of the
+ * two (XP is a running total, so adding them would double-count work done before the devices split).
+ */
+const earliest = (x, y) => (x && y ? Math.min(x, y) : x || y || 0);
+export function mergeProgress(a, b) {
+  if (!a) return b; if (!b) return a;
+  const out = { ...blank(), ...a };
+  out.xp = Math.max(a.xp || 0, b.xp || 0);
+  out.levels = { ...(a.levels || {}) };
+  for (const [id, r] of Object.entries(b.levels || {})) { const m = out.levels[id]; out.levels[id] = !m ? r : { done: !!(m.done || r.done), stars: Math.max(m.stars || 0, r.stars || 0), at: earliest(m.at, r.at) }; }
+  out.mastery = { ...(a.mastery || {}) };
+  for (const [id, r] of Object.entries(b.mastery || {})) { const m = out.mastery[id]; out.mastery[id] = !m || (r.total || 0) > (m.total || 0) ? r : m; }
+  out.cards = { ...(a.cards || {}) };
+  for (const [id, r] of Object.entries(b.cards || {})) { const m = out.cards[id]; out.cards[id] = !m || (r.reps || 0) > (m.reps || 0) || ((r.reps || 0) === (m.reps || 0) && (r.due || 0) > (m.due || 0)) ? r : m; }
+  out.activity = { ...(a.activity || {}) };
+  for (const [d, r] of Object.entries(b.activity || {})) { const m = out.activity[d]; out.activity[d] = !m ? r : { xp: Math.max(m.xp || 0, r.xp || 0), levels: Math.max(m.levels || 0, r.levels || 0), secs: Math.max(m.secs || 0, r.secs || 0) }; }
+  const sa = a.streak || {}, sb = b.streak || {};
+  out.streak = (sb.last || '') > (sa.last || '') || ((sb.last || '') === (sa.last || '') && (sb.count || 0) > (sa.count || 0)) ? { ...sb } : { ...sa };
+  out.streak.best = Math.max(sa.best || 0, sb.best || 0, sa.count || 0, sb.count || 0);
+  const da = a.daily || {}, db = b.daily || {};
+  out.daily = (db.day || '') > (da.day || '') ? db : (db.day === da.day ? { day: da.day, xp: Math.max(da.xp || 0, db.xp || 0) } : da);
+  out.last = (b.last?.at || 0) > (a.last?.at || 0) ? b.last : a.last || b.last || null;
+  if (a.badges || b.badges) { out.badges = { ...(b.badges || {}) }; for (const [t, r] of Object.entries(a.badges || {})) { const m = out.badges[t]; out.badges[t] = !m ? r : { at: earliest(m.at, r.at) }; } }
+  return out;
+}
 // A learning day is the student's LOCAL calendar day (YYYY-MM-DD in the device's timezone).
 const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 /** the local day before `day` (handles month ends and daylight-saving changes) */
@@ -37,6 +67,11 @@ function act(day) { state.activity ||= {}; return (state.activity[day] ||= { xp:
 export const store = {
   get: () => state,
   reset() { state = blank(); save(); },
+  /** replace the whole save (after merging with the cloud copy) */
+  replace(next) { state = { ...blank(), ...next }; save(); },
+  /** run fn after every save (used to back progress up to the student's account) */
+  onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+  isEmpty: () => !state.xp && !Object.keys(state.levels).length && !Object.keys(state.cards).length,
   reload() { state = load(); },
 
   addXP(n) {

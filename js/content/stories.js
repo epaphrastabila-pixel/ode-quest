@@ -48,4 +48,13 @@ export const STORIES = {
   e8: 'From the Op-Amp Observatory, a difference amplifier with enormous gain is tamed by feedback. Use it to build precise gains, integrators and more.',
   e9: 'In the Photon Fields, two-terminal devices respond to light and heat: Schottky diodes, solar cells, photodetectors and thermistors.',
   e10: 'Thyristor Citadel guards the power lines with four-layer switches: the SCR, TRIAC and DIAC, the UJT that triggers them, and the IGBT.',
+  // ---- COE 261 Communication Systems ----
+  m1: 'At Message Harbour, every “Hello” sets sail for a distant shore, and the sea is never quiet. Learn the blocks every message passes through, why noise means only an estimate ever arrives, and the transducers that turn voices into signals.',
+  m2: 'In the Signal Workshop, engineers pack each message for its journey: format it, squeeze out the waste, wrap it in protective codes and load it onto a carrier wave. Then watch the receiver unpack it all in reverse.',
+  m3: 'From the masts of Broadcast Heights, signals go out to one listener, to everyone, or to a chosen few. Learn which way each conversation flows, and race the clock: a voice that arrives too late is no conversation at all.',
+  m4: 'Where the analogue river meets the digital sea, noise is the monster in the water. Sample and quantize, let repeaters rebuild every pulse, and learn the cliff where digital signals suddenly fail.',
+  m5: 'In the Signal Lab, everything that changes over time is a signal waiting to be measured. Weigh its energy and power, write it in dBm, and sort every signal you meet by time, amplitude, period and chance.',
+  m6: 'The Impairment Rapids batter every signal that crosses them: currents drain its strength, rocks bend its shape and the roar of noise drowns it out. Measure each loss in decibels and keep the signal above the noise.',
+  m7: 'From the Entropy Observatory, astronomers measure surprise. A rare event shines brighter than a common one. Learn to weigh information in bits and find the average uncertainty of any source.',
+  m8: 'The Compression Citadel stores every message in as few bits as possible, but its walls have a limit no code can break: the entropy. Build prefix-free codes, climb their trees and reach Shannon\'s bound.',
 };

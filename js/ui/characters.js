@@ -18,8 +18,10 @@ const C = {
     svg: `${head('#e0b48f')}<path d="M42 40c0-14 8-22 18-22s18 6 18 18c-8-6-20-6-26-2-4 2-8 4-10 6z" fill="#3b2412"/><rect x="47" y="43" width="10" height="7" rx="2" fill="none" stroke="#0f766e" stroke-width="1.8"/><rect x="63" y="43" width="10" height="7" rx="2" fill="none" stroke="#0f766e" stroke-width="1.8"/><path d="M57 46h6" stroke="#0f766e" stroke-width="1.8"/><path d="M46 72h28l-4 8H50z" fill="#f8fafc"/><path d="M56 57q4 2 8 0" stroke="#7c4a2d" stroke-width="1.8" fill="none"/>` },
   Spark: { role: 'Lab technician · EE271', color: '#f59e0b',
     svg: `${head('#7b4a2e')}<path d="M42 40c0-14 8-22 18-22s18 8 18 22c-2-5-9-8-18-8s-16 3-18 8z" fill="#111827"/><rect x="42" y="40" width="36" height="9" rx="4.5" fill="#fbbf24" opacity=".85"/><path d="M57 58q3 2 6 0" stroke="#3b1d10" stroke-width="1.8" fill="none"/><path d="M56 76l6-6-2 6h5l-7 8 2-6z" fill="#fbbf24"/>` },
+  Echo: { role: 'Radio operator · COE 261', color: '#38bdf8',
+    svg: `${head('#9a6240')}<path d="M42 42c0-15 8-23 18-23s18 8 18 23c-3-6-9-10-18-10s-15 4-18 10z" fill="#1c1917"/><path d="M40 46a20 22 0 0 1 40 0" stroke="#0f172a" stroke-width="3.5" fill="none"/><rect x="36" y="42" width="8" height="12" rx="3" fill="#0ea5e9"/><rect x="76" y="42" width="8" height="12" rx="3" fill="#0ea5e9"/><path d="M40 54q-2 10 12 12" stroke="#0f172a" stroke-width="2" fill="none"/><circle cx="53" cy="66" r="2.5" fill="#0f172a"/><circle cx="54" cy="47" r="1.8" fill="#111"/><circle cx="66" cy="47" r="1.8" fill="#111"/><path d="M57 56q3 2 6 0" stroke="#3b1d10" stroke-width="1.8" fill="none"/>` },
 };
-export const GUIDE_BY_COURSE = { math251: 'Delta', coe253: 'Lemma', coe281: 'Byte', ee271: 'Spark' };
+export const GUIDE_BY_COURSE = { math251: 'Delta', coe253: 'Lemma', coe281: 'Byte', ee271: 'Spark', coe261: 'Echo' };
 export const character = (name) => (C[name] ? { name, ...C[name] } : null);
 /** Portrait SVG for a character, with its accent colour. */
 export function portrait(name, cls = '') {

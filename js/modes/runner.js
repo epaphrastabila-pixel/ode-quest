@@ -17,6 +17,7 @@ const EMBLEM = {
   coe253: '<path d="M10 12h16a14 14 0 0 1 0 28H10z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M2 18h8M2 34h8M40 26h14" stroke="currentColor" stroke-width="3"/>',
   coe281: '<path d="M20 12L8 26l12 14M44 12l12 14-12 14M36 8l-8 36" stroke="currentColor" stroke-width="3.5" fill="none" stroke-linecap="round"/>',
   ee271: '<path d="M4 26h18M42 26h18" stroke="currentColor" stroke-width="3"/><path d="M22 12v28l20-14z" fill="currentColor"/><path d="M42 12v28" stroke="currentColor" stroke-width="3.5"/>',
+  coe261: '<path d="M32 48L24 20h16z" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="14" r="4" fill="currentColor"/><path d="M44 6a14 14 0 0 1 0 16M20 6a14 14 0 0 0 0 16M50 2a22 22 0 0 1 0 24M14 2a22 22 0 0 0 0 24" stroke="currentColor" stroke-width="2.5" fill="none"/>',
 };
 function foeSVG(title, color) {
   let r = 0; for (const c of title) r = (r * 31 + c.charCodeAt(0)) >>> 0; const rnd = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296);

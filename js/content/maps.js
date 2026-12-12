@@ -55,6 +55,17 @@ export const MAPS = {
       { id: 'photon', name: 'Photon Fields', intro: 'Light and power: Schottky diodes, solar cells, photodetectors, thermistors and thyristors.', x: 470, y: 760, w: 430, h: 250, rot: -2, z: 4, art: ['trees', 'crystals', 'gates'], kit: ['forest', 'crystals', 'waterfall'], building: 'castle', guide: 'Spark', top: '#facc15', side: '#44403c', rim: '#fef08a', float: [8, 10], worlds: ['e9', 'e10'], dest: { e9: [0.3, 0.55], e10: [0.72, 0.45] } },
     ],
   },
+  coe261: {
+    w: 1600, h: 1000, zoom: { min: 0.8, max: 2.6 }, start: [800, 500],
+    env: { sky: ['#071a2e', '#0c4a6e', '#38bdf8'], ocean: ['#0ea5e9', '#082f49'], stars: 60, clouds: 4, speed: 1, light: 1, deco: 'comms' },
+    islands: [
+      { id: 'harbour', name: 'Signal Harbour', intro: 'Where every message sets out: the block diagram, noise, transducers, and the workshop inside the transmitter and receiver.', x: 300, y: 290, w: 420, h: 240, rot: -2, z: 2, art: ['city', 'towers', 'trees'], kit: ['houses', 'pylons', 'rocks'], building: 'lab', guide: 'Echo', top: '#38bdf8', side: '#334155', rim: '#bae6fd', float: [6, 8], worlds: ['m1', 'm2'], dest: { m1: [0.28, 0.55], m2: [0.72, 0.42] } },
+      { id: 'heights', name: 'Broadcast Heights', intro: 'High masts and long links, and the delta below where analogue meets digital: modes, duplexing, delay, sampling and regeneration.', x: 820, y: 230, w: 400, h: 230, rot: 2, z: 3, art: ['mountains', 'towers'], kit: ['peak', 'pylons', 'rocks'], building: 'tower', guide: 'Echo', top: '#fbbf24', side: '#44403c', rim: '#fde68a', float: [7, 9], worlds: ['m3', 'm4'], dest: { m3: [0.28, 0.55], m4: [0.72, 0.42] } },
+      { id: 'rapids', name: 'Signal Rapids', intro: 'Lecture 2: what signals and systems are, how strong they are in dBm, and the attenuation, distortion and noise that batter them on the way.', x: 1300, y: 420, w: 420, h: 240, rot: -2, z: 2, art: ['trees', 'mountains', 'crystals'], kit: ['waterfall', 'forest', 'rocks'], building: 'factory', guide: 'Echo', top: '#a78bfa', side: '#3f3f46', rim: '#ddd6fe', float: [6, 8], worlds: ['m5', 'm6'], dest: { m5: [0.28, 0.55], m6: [0.72, 0.42] } },
+      { id: 'isles', name: 'Information Isles', intro: 'Lectures 3 and 4: measuring information with entropy, then compressing it with prefix-free codes right down to Shannon\'s limit.', x: 800, y: 760, w: 460, h: 250, rot: 2, z: 4, art: ['observatory', 'crystals', 'trees'], kit: ['crystals', 'peak', 'forest'], building: 'observatory', guide: 'Echo', top: '#34d399', side: '#3f3f46', rim: '#a7f3d0', float: [8, 10], worlds: ['m7', 'm8'], dest: { m7: [0.28, 0.55], m8: [0.72, 0.42] } },
+    ],
+  },
+
 };
 
 /** Generic map for a course with no entry above: worlds spread over 4 auto-placed islands. */

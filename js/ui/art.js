@@ -5,8 +5,13 @@ const THEMES = {
   coe253: { sky: ['#06222a', '#0f5a63', '#5eead4'], hill: ['#0c4a52', '#083640', '#06222a'], glow: '#5eead4', arch: 'fortress' },
   coe281: { sky: ['#0b1028', '#2e1f6b', '#8b7bff'], hill: ['#251b5e', '#1a1446', '#0b1028'], glow: '#67e8f9', arch: 'city' },
   ee271: { sky: ['#1a0f08', '#5a2a12', '#f59e0b'], hill: ['#4a2410', '#33190b', '#1a0f08'], glow: '#fbbf24', arch: 'foundry' },
+  coe261: { sky: ['#071a2e', '#0c4a6e', '#38bdf8'], hill: ['#0b3a57', '#082c44', '#061c2e'], glow: '#7dd3fc', arch: 'mast' },
 };
 const ARCH = {
+  // a lattice radio mast sending rings of signal across to a dish
+  mast: (g) => `<g stroke="#04121f" stroke-width="4" fill="none"><path d="M650 220L680 60L710 220M658 180h44M664 140h32M671 100h18M658 180L696 140M702 180L664 140M664 140L689 100M696 140L671 100"/></g>
+    <circle cx="680" cy="56" r="5" fill="${g}"/>${[22, 40, 58].map((rr, i) => `<path d="M${680 + rr} ${56 - rr * 0.7}a${rr} ${rr} 0 0 1 0 ${rr * 1.4}M${680 - rr} ${56 - rr * 0.7}a${rr} ${rr} 0 0 0 0 ${rr * 1.4}" stroke="${g}" stroke-width="2" fill="none" opacity="${(0.8 - i * 0.22).toFixed(2)}"/>`).join('')}
+    <g fill="#04121f"><path d="M790 220v-40h10v40z"/><path d="M770 178a28 28 0 0 1 50-20z"/><rect x="560" y="186" width="50" height="34"/></g><rect x="572" y="196" width="10" height="8" fill="${g}" opacity=".8"/>`,
   observatory: (g) => `<g fill="#0a1230"><rect x="640" y="150" width="90" height="70"/><path d="M630 150a55 48 0 0 1 110 0z"/><rect x="700" y="96" width="12" height="44" transform="rotate(32 706 118)"/>
     <rect x="560" y="182" width="50" height="38"/><path d="M552 182h66l-33-26z"/><rect x="760" y="170" width="34" height="50"/><path d="M754 170h46l-23-20z"/></g>
     <circle cx="660" cy="186" r="5" fill="${g}"/><rect x="574" y="196" width="8" height="10" fill="${g}" opacity=".8"/><circle cx="706" cy="60" r="2" fill="#fff"/><circle cx="742" cy="40" r="1.5" fill="#fff"/>`,

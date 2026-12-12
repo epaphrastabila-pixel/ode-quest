@@ -42,7 +42,7 @@ function islandSVG(s) {
     <path d="${top}" fill="${s.side}" transform="translate(0 10)"/><path d="${top}" fill="${s.top}"/>
     <path d="${top}" fill="none" stroke="${s.rim}" stroke-width="4" opacity=".8"/>${art}</svg>`;
 }
-const DECO = { math: ['∫', 'π', 'Σ', '∂', '√', 'dy/dx'], logic: ['∧', '∨', '¬', '→', '∀', '∃'], tech: ['{ }', ';', '01', '<>', '&&', '#'] };
+const DECO = { math: ['∫', 'π', 'Σ', '∂', '√', 'dy/dx'], logic: ['∧', '∨', '¬', '→', '∀', '∃'], tech: ['{ }', ';', '01', '<>', '&&', '#'], comms: ['((•))', 'dB', '01', 'SNR', 'λ', '∿'] };
 function envSVG(m) {
   const r = rng('env' + m.env.deco), { w: W, h: H, env: e } = m;
   const stars = Array.from({ length: e.stars }, (_, i) => `<circle class="astar" style="animation-delay:${(r() * 4).toFixed(1)}s" cx="${(r() * W).toFixed(0)}" cy="${(r() * H * 0.45).toFixed(0)}" r="${(0.8 + r() * 1.8).toFixed(1)}" fill="#fff"/>`).join('');

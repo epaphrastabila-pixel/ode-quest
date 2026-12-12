@@ -43,10 +43,20 @@ function diodeCurve(cls) {
     <text x="${W - 22}" y="${oy - 6}">V</text><text x="${ox + 126}" y="22">I</text></svg>`;
 }
 
+/** COE 261: an analogue wave above the same message as clean digital pulses. */
+function signalWave(cls) {
+  const W = 240, H = 160, bits = [1, 0, 1, 1, 0, 1, 0, 0, 1, 0];
+  let d = ''; for (let x = 0; x <= W; x += 4) d += `${x ? 'L' : 'M'}${x} ${f2(52 + 26 * Math.sin(x / 15) * Math.cos(x / 55))}`;
+  let p = `M0 ${bits[0] ? 104 : 136}`; bits.forEach((b, i) => { const y = b ? 104 : 136; p += `V${y}H${(i + 1) * (W / bits.length)}`; });
+  return `<svg class="thumb tslope ${cls}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line class="tax" x1="0" y1="120" x2="${W}" y2="120"/>
+    <path class="tsol" d="${d}" pathLength="100"/><path class="tsol" d="${p}" pathLength="100" style="animation-delay:.6s"/><circle class="tdot" r="4"><animateMotion dur="5s" repeatCount="indefinite" path="${d}"/></circle></svg>`;
+}
+
 /** The illustration for a course (by id). */
 export function courseThumb(courseId, cls = '') {
   if (courseId === 'coe253') return logicGraph(cls);
   if (courseId === 'coe281') return codeWindow(cls);
   if (courseId === 'ee271') return diodeCurve(cls);
+  if (courseId === 'coe261') return signalWave(cls);
   return slopeField({ cls });
 }

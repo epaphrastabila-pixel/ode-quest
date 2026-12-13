@@ -217,6 +217,14 @@ export function numberValue(src) {
   return v;
 }
 
+/** Money as people write it: "GHS 28,800", "GH₵500", "(400)" for −400. Returns a plain number string for the parser. */
+export function cleanMoney(src) {
+  let s = String(src).trim().replace(/GHS|GH₵|GHC|₵/gi, '').trim();
+  s = s.replace(/\d{1,3}(?:[, ]\d{3})+(?!\d)/g, (m) => m.replace(/[, ]/g, ''));
+  const neg = /^\(\s*(\d+(?:\.\d+)?)\s*\)$/.exec(s); // accountants' brackets
+  return neg ? `-${neg[1]}` : s;
+}
+
 export function numberMatches(src, target, { tol, rel } = {}) {
   const v = numberValue(src);
   if (tol !== undefined) return Math.abs(v - target) <= tol;

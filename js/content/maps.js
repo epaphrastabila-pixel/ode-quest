@@ -65,6 +65,16 @@ export const MAPS = {
       { id: 'isles', name: 'Information Isles', intro: 'Lectures 3 and 4: measuring information with entropy, then compressing it with prefix-free codes right down to Shannon\'s limit.', x: 800, y: 760, w: 460, h: 250, rot: 2, z: 4, art: ['observatory', 'crystals', 'trees'], kit: ['crystals', 'peak', 'forest'], building: 'observatory', guide: 'Echo', top: '#34d399', side: '#3f3f46', rim: '#a7f3d0', float: [8, 10], worlds: ['m7', 'm8'], dest: { m7: [0.28, 0.55], m8: [0.72, 0.42] } },
     ],
   },
+  acf255: {
+    w: 1600, h: 1000, zoom: { min: 0.8, max: 2.6 }, start: [800, 500],
+    env: { sky: ['#052e1c', '#166534', '#fcd34d'], ocean: ['#10b981', '#064e3b'], stars: 50, clouds: 5, speed: 1, light: 1, deco: 'money' },
+    islands: [
+      { id: 'market', name: 'Market Isle', intro: 'Lesson 1: what accounting is for, the kinds of business that need it, who reads the reports and what each statement shows.', x: 300, y: 290, w: 420, h: 240, rot: -2, z: 2, art: ['city', 'trees'], kit: ['houses', 'forest', 'rocks'], building: 'village', guide: 'Cedi', top: '#4ade80', side: '#8b5e3c', rim: '#bbf7d0', float: [6, 8], worlds: ['a1', 'a2'], dest: { a1: [0.28, 0.55], a2: [0.72, 0.42] } },
+      { id: 'council', name: 'Council Heights', intro: 'The rules of the game: standards, the Conceptual Framework, accounting concepts and the five elements.', x: 820, y: 230, w: 400, h: 230, rot: 2, z: 3, art: ['mountains', 'towers', 'trees'], kit: ['peak', 'forest', 'rocks'], building: 'temple', guide: 'Cedi', top: '#fbbf24', side: '#57534e', rim: '#fde68a', float: [7, 9], worlds: ['a3', 'a4'], dest: { a3: [0.28, 0.55], a4: [0.72, 0.42] } },
+      { id: 'exchange', name: 'Exchange Crossing', intro: 'Lesson 3: the accounting equation, debit and credit, source documents and the books of original entry.', x: 1300, y: 430, w: 420, h: 240, rot: -2, z: 2, art: ['city', 'towers', 'trees'], kit: ['houses', 'waterfall', 'rocks'], building: 'factory', guide: 'Cedi', top: '#fb923c', side: '#57534e', rim: '#fed7aa', float: [6, 8], worlds: ['a5', 'a6'], dest: { a5: [0.28, 0.55], a6: [0.72, 0.42] } },
+      { id: 'vault', name: 'Ledger Vault', intro: 'Lessons 4 and 5: T-accounts, posting, balancing off, and the trial balance that proves it all.', x: 800, y: 760, w: 460, h: 250, rot: 2, z: 4, art: ['towers', 'mountains', 'crystals'], kit: ['peak', 'crystals', 'forest'], building: 'castle', guide: 'Cedi', top: '#a78bfa', side: '#3f3f46', rim: '#ddd6fe', float: [8, 10], worlds: ['a7', 'a8'], dest: { a7: [0.28, 0.55], a8: [0.72, 0.42] } },
+    ],
+  },
 
 };
 

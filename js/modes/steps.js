@@ -2,7 +2,7 @@
 // check() → { ok, msg } ; ctx.ready(bool) enables the Check button.
 import { createBoard } from './breadboard.js';
 import { rich, tex } from '../engine/tex.js';
-import { parse, toTex, equivalent, numberMatches, ExprError } from '../engine/expr.js';
+import { parse, toTex, equivalent, numberMatches, cleanMoney, ExprError } from '../engine/expr.js';
 import { plot } from '../engine/plot.js';
 import { rows as ttRows, evalF, texF } from '../engine/discrete.js';
 import { codeStep, predictStep, enhanceCode } from './code.js';
@@ -62,11 +62,11 @@ function mcq(step, ctx) {
 }
 
 // ---------- typed math answer ----------
-function mathInput(label, vars, ctx, onEnter) {
+function mathInput(label, vars, ctx, onEnter, clean = (v) => v) {
   const el = h(`<div class="minput"><label>${rich(label || '')}</label><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text" placeholder="type here…"><div class="preview"></div></div>`);
   const input = el.querySelector('input'), prev = el.querySelector('.preview');
   input.addEventListener('input', () => {
-    const v = input.value;
+    const v = clean(input.value);
     if (!v.trim()) { prev.innerHTML = ''; ctx.ready(false); return; }
     try { prev.innerHTML = `reads as: <span class="math">${tex(toTex(parse(v, vars)))}</span>`; prev.classList.remove('err'); }
     catch (e) { prev.textContent = e instanceof ExprError ? e.message : 'Cannot read that yet'; prev.classList.add('err'); }
@@ -92,14 +92,15 @@ function keypad(input, vars) {
 function input(step, ctx) {
   const vars = step.vars || [];
   const el = h(`<div class="q">${rich(step.q)}</div>`);
-  const mi = mathInput(step.prefix, vars, ctx, () => ctx.submit());
+  const clean = step.money ? cleanMoney : (v) => v;
+  const mi = mathInput(step.prefix, vars, ctx, () => ctx.submit(), clean);
   el.appendChild(mi.el);
   if (vars.length) el.appendChild(keypad(mi.input, vars));
   return {
     el,
     after: () => mi.input.focus(),
     check() {
-      const v = mi.input.value;
+      const v = clean(mi.input.value);
       try {
         let ok;
         if (step.expr) ok = equivalent(v, step.expr, vars, { ranges: step.ranges });

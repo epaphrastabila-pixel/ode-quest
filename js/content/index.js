@@ -1,5 +1,5 @@
 // All courses in the game. Each course is a list of worlds; world and level ids must be unique across courses
-// (MATH 251 uses w1…, COE 253 uses d1…, COE 281 uses c1…, EE 271 uses e1…, COE 261 uses m1…) because progress, flashcards and duels are keyed by them.
+// (MATH 251 uses w1…, COE 253 uses d1…, COE 281 uses c1…, EE 271 uses e1…, COE 261 uses m1…, ACF 255 uses a1…) because progress, flashcards and duels are keyed by them.
 import w1 from './world1.js';
 import w2 from './world2.js';
 import w3 from './world3.js';
@@ -49,6 +49,14 @@ import m5 from './coe261/m5.js';
 import m6 from './coe261/m6.js';
 import m7 from './coe261/m7.js';
 import m8 from './coe261/m8.js';
+import a1 from './acf255/a1.js';
+import a2 from './acf255/a2.js';
+import a3 from './acf255/a3.js';
+import a4 from './acf255/a4.js';
+import a5 from './acf255/a5.js';
+import a6 from './acf255/a6.js';
+import a7 from './acf255/a7.js';
+import a8 from './acf255/a8.js';
 
 // A world with comingSoon: true is shown on the map but locked.
 const soon = (num, id, name, icon, color, blurb) => ({ id, num, name, icon, color, blurb, comingSoon: true, levels: [], flashcards: [] });
@@ -78,6 +86,11 @@ export const courses = [
     id: 'coe261', code: 'COE 261', title: 'Communication Systems', icon: '∿', color: '#0ea5e9',
     tagline: 'From “Hello” to entropy: how messages travel, survive noise and get compressed.', lecturer: 'Dr N. K. Akrasi-Mensah',
     worlds: [m1, m2, m3, m4, m5, m6, m7, m8],
+  },
+  {
+    id: 'acf255', code: 'ACF 255', title: 'Financial Accounting 1', icon: '₵', color: '#16a34a',
+    tagline: 'From a market stall to a trial balance that agrees.', lecturer: 'A. Peprah-Yeboah, K. Mireku, K. Appiagyei & A. Agyei',
+    worlds: [a1, a2, a3, a4, a5, a6, a7, a8],
   },
 ];
 

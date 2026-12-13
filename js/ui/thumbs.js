@@ -52,11 +52,20 @@ function signalWave(cls) {
     <path class="tsol" d="${d}" pathLength="100"/><path class="tsol" d="${p}" pathLength="100" style="animation-delay:.6s"/><circle class="tdot" r="4"><animateMotion dur="5s" repeatCount="indefinite" path="${d}"/></circle></svg>`;
 }
 
+/** ACF 255: a T-account whose two sides finish at the same total. */
+function tAccount(cls) {
+  const bar = (x, y, w, i) => `<path class="tsol" pathLength="100" d="M${x} ${y}h${w}" style="animation-delay:${(i * 0.25).toFixed(2)}s"/>`;
+  return `<svg class="thumb tslope ${cls}" viewBox="0 0 240 160" aria-hidden="true"><line class="tax" x1="24" y1="38" x2="216" y2="38"/><line class="tax" x1="120" y1="38" x2="120" y2="142"/>
+    <text x="58" y="28">Dr</text><text x="168" y="28">Cr</text>${bar(36, 58, 70, 0)}${bar(36, 78, 44, 1)}${bar(134, 58, 36, 2)}${bar(134, 78, 58, 3)}${bar(134, 98, 20, 4)}
+    <line class="tax" x1="32" y1="118" x2="110" y2="118"/><line class="tax" x1="130" y1="118" x2="208" y2="118"/><line class="tax" x1="32" y1="124" x2="110" y2="124"/><line class="tax" x1="130" y1="124" x2="208" y2="124"/></svg>`;
+}
+
 /** The illustration for a course (by id). */
 export function courseThumb(courseId, cls = '') {
   if (courseId === 'coe253') return logicGraph(cls);
   if (courseId === 'coe281') return codeWindow(cls);
   if (courseId === 'ee271') return diodeCurve(cls);
   if (courseId === 'coe261') return signalWave(cls);
+  if (courseId === 'acf255') return tAccount(cls);
   return slopeField({ cls });
 }

@@ -1,4 +1,4 @@
-# ODE Quest: KNUST course games (MATH 251 Differential Equations · COE 253 Discrete Structures · COE 281 C Programming · EE 271 Semiconductor Devices · COE 261 Communication Systems)
+# ODE Quest: KNUST course games (MATH 251 Differential Equations · COE 253 Discrete Structures · COE 281 C Programming · EE 271 Semiconductor Devices · COE 261 Communication Systems · ACF 255 Financial Accounting 1)
 
 **▶ Play now:** https://epaphrastabila-pixel.github.io/ode-quest/ (works on any phone or PC browser; *Add to Home screen* installs it and it then works offline)
 
@@ -11,6 +11,7 @@ A learning game for KNUST courses. It follows the course slides topic by topic, 
 | **COE 281** C Programming (Dr (Mrs) T-S.M.A. Adjaidoo) | 1 Intro to programming · 2 C basics · 3 Variables & types · 4 Operators · 5 Input/output · 6 Decisions · 7 Loops · 8 Functions (Lab 6 ATM) · 9 Arrays · 10 Pointers · 11 Strings |
 | **EE 271** Semiconductor Devices (Prof. B. Kommey) | 1 Intro to semiconductors · 2 Physics (drift, diffusion, PN junction) · 3 Diode circuits (+ LED breadboard lab) · 4 BJTs (+ transistor-switch lab) · 5 BJT amplifiers · 6 JFET · 7 MOSFET · 8 Op-amps · 9 Two-terminal devices · 10 PNPN devices |
 | **COE 261** Communication Systems (Dr N. K. Akrasi-Mensah) | Lectures 1–4 + practice questions: 1 Message Harbour (system model, noise, transducers, a phone call traced) · 2 Signal Workshop (modulation, coding chain, multiplexing, hands-on codes) · 3 Broadcast Heights (modes, duplex, real-time and delay) · 4 Digital Delta (sampling, regeneration, cliff effect, SNR, Pb, design goals) · 5 Signal Lab (signals, systems, energy/power, dBm, classifications) · 6 Impairment Rapids (attenuation in dB, distortion, noise, SNR, smart-reservoir mission) · 7 Entropy Observatory (self-information, entropy, atumpan drum and practice-sheet missions) · 8 Compression Citadel (prefix-free codes, coding trees, Kraft, source coding theorem). Every lesson teaches with definitions, worked examples and Ghanaian scenarios before any question; `tests/coe261.test.js` enforces this |
+| **ACF 255** Financial Accounting 1 (A. Peprah-Yeboah, K. Mireku, K. Appiagyei & A. Agyei) | Lessons 1–5 + Question Bank Set 01: 1 Market Square (purpose, cycle, kinds of business) · 2 Report Row (users, the five statements) · 3 Standards Citadel (IFRS bodies, Conceptual Framework, useful qualities) · 4 Concept Grove (concepts, elements, measurement) · 5 Balance Bridge (accounting and business equations, debit and credit, Mr Apino's stall) · 6 Journal Junction (documents, day books, cash book, imprest) · 7 Ledger Keep (T-accounts, posting, balancing off) · 8 Trial Summit (trial balance, hidden errors, a full month of books, theory answers). T-accounts and trial balances are computed by `js/content/acf255/kit.js`; money answers accept `GHS 28,800` and `(400)`; `tests/acf255.test.js` checks it all |
 
 **Write real C in the browser.** COE 281 has a built-in C runner (`js/engine/c.js`, checked against gcc in the tests): every lesson example has ▶ Try it, programs pause for `scanf` input, 👣 Step through explains each line and shows the variables, and beginner mistakes get plain-English errors (missing `;`, `&` in scanf, out-of-bounds, NULL…). Each lecture ends with a 🛠️ project the student writes and runs; it is checked against fixed and random hidden tests. A free 🧪 C Lab is on the course home.
 
@@ -62,5 +63,6 @@ Open `index.html?selftest` in a browser to watch the same playthrough (your save
 4. MATH 251 PASCO-style bosses (needs OCR of the scanned past questions: install tesseract when the connection allows)
 5. ✅ EE 271 Semiconductor Devices from the 2026 slides + Electronics Lab; ODE Quest 2.0 redesign (3D map, workspace, boss arena)
 6. ✅ COE 261 Communication Systems, Lectures 1–4 and the practice questions
-7. AI tutor (stub in `js/net/tutor.js`, needs a server-side key)
-8. Packaging: Electron (Linux AppImage, Windows .exe) + Capacitor (Android APK): needs a faster connection
+7. ✅ ACF 255 Financial Accounting 1, Lessons 1–5 and Question Bank Set 01
+8. AI tutor (stub in `js/net/tutor.js`, needs a server-side key)
+9. Packaging: Electron (Linux AppImage, Windows .exe) + Capacitor (Android APK): needs a faster connection

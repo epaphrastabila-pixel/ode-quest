@@ -20,8 +20,10 @@ const C = {
     svg: `${head('#7b4a2e')}<path d="M42 40c0-14 8-22 18-22s18 8 18 22c-2-5-9-8-18-8s-16 3-18 8z" fill="#111827"/><rect x="42" y="40" width="36" height="9" rx="4.5" fill="#fbbf24" opacity=".85"/><path d="M57 58q3 2 6 0" stroke="#3b1d10" stroke-width="1.8" fill="none"/><path d="M56 76l6-6-2 6h5l-7 8 2-6z" fill="#fbbf24"/>` },
   Echo: { role: 'Radio operator · COE 261', color: '#38bdf8',
     svg: `${head('#9a6240')}<path d="M42 42c0-15 8-23 18-23s18 8 18 23c-3-6-9-10-18-10s-15 4-18 10z" fill="#1c1917"/><path d="M40 46a20 22 0 0 1 40 0" stroke="#0f172a" stroke-width="3.5" fill="none"/><rect x="36" y="42" width="8" height="12" rx="3" fill="#0ea5e9"/><rect x="76" y="42" width="8" height="12" rx="3" fill="#0ea5e9"/><path d="M40 54q-2 10 12 12" stroke="#0f172a" stroke-width="2" fill="none"/><circle cx="53" cy="66" r="2.5" fill="#0f172a"/><circle cx="54" cy="47" r="1.8" fill="#111"/><circle cx="66" cy="47" r="1.8" fill="#111"/><path d="M57 56q3 2 6 0" stroke="#3b1d10" stroke-width="1.8" fill="none"/>` },
+  Cedi: { role: 'Bookkeeper · ACF 255', color: '#16a34a',
+    svg: `${head('#6f4328')}<path d="M41 38c0-13 8-20 19-20s19 7 19 20c-5-5-11-7-19-7s-14 2-19 7z" fill="#f59e0b"/><path d="M41 37c6-5 12-7 19-7s13 2 19 7" stroke="#166534" stroke-width="3" fill="none"/><circle cx="60" cy="22" r="3" fill="#166534"/><rect x="47" y="43" width="10" height="7" rx="3" fill="none" stroke="#111827" stroke-width="1.6"/><rect x="63" y="43" width="10" height="7" rx="3" fill="none" stroke="#111827" stroke-width="1.6"/><path d="M57 46h6" stroke="#111827" stroke-width="1.6"/><path d="M56 57q4 3 8 0" stroke="#3b1d10" stroke-width="1.8" fill="none"/><rect x="50" y="70" width="20" height="14" rx="2" fill="#f8fafc"/><path d="M60 70v14M53 74h4M63 74h4M53 78h4" stroke="#16a34a" stroke-width="1.4"/>` },
 };
-export const GUIDE_BY_COURSE = { math251: 'Delta', coe253: 'Lemma', coe281: 'Byte', ee271: 'Spark', coe261: 'Echo' };
+export const GUIDE_BY_COURSE = { math251: 'Delta', coe253: 'Lemma', coe281: 'Byte', ee271: 'Spark', coe261: 'Echo', acf255: 'Cedi' };
 export const character = (name) => (C[name] ? { name, ...C[name] } : null);
 /** Portrait SVG for a character, with its accent colour. */
 export function portrait(name, cls = '') {

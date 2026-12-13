@@ -6,8 +6,13 @@ const THEMES = {
   coe281: { sky: ['#0b1028', '#2e1f6b', '#8b7bff'], hill: ['#251b5e', '#1a1446', '#0b1028'], glow: '#67e8f9', arch: 'city' },
   ee271: { sky: ['#1a0f08', '#5a2a12', '#f59e0b'], hill: ['#4a2410', '#33190b', '#1a0f08'], glow: '#fbbf24', arch: 'foundry' },
   coe261: { sky: ['#071a2e', '#0c4a6e', '#38bdf8'], hill: ['#0b3a57', '#082c44', '#061c2e'], glow: '#7dd3fc', arch: 'mast' },
+  acf255: { sky: ['#052e1c', '#166534', '#fcd34d'], hill: ['#14532d', '#0c3d22', '#052e1c'], glow: '#fde68a', arch: 'market' },
 };
 const ARCH = {
+  // a counting house with columns beside striped market stalls
+  market: (g) => `<g fill="#03170e"><path d="M620 130l75-40 75 40z"/><rect x="624" y="130" width="142" height="10"/>${[634, 664, 694, 724, 748].map((x) => `<rect x="${x}" y="140" width="10" height="68"/>`).join('')}<rect x="616" y="208" width="158" height="12"/>
+    <path d="M530 180h70l-8-22h-54z"/><rect x="536" y="180" width="4" height="40"/><rect x="590" y="180" width="4" height="40"/><rect x="536" y="200" width="58" height="20"/><path d="M786 186h60l-7-20h-46z"/><rect x="791" y="186" width="4" height="34"/><rect x="837" y="186" width="4" height="34"/><rect x="791" y="204" width="50" height="16"/></g>
+    <circle cx="695" cy="114" r="8" fill="${g}"/><circle cx="552" cy="196" r="4" fill="${g}" opacity=".8"/><circle cx="572" cy="196" r="4" fill="${g}" opacity=".8"/><circle cx="816" cy="200" r="4" fill="${g}" opacity=".8"/>`,
   // a lattice radio mast sending rings of signal across to a dish
   mast: (g) => `<g stroke="#04121f" stroke-width="4" fill="none"><path d="M650 220L680 60L710 220M658 180h44M664 140h32M671 100h18M658 180L696 140M702 180L664 140M664 140L689 100M696 140L671 100"/></g>
     <circle cx="680" cy="56" r="5" fill="${g}"/>${[22, 40, 58].map((rr, i) => `<path d="M${680 + rr} ${56 - rr * 0.7}a${rr} ${rr} 0 0 1 0 ${rr * 1.4}M${680 - rr} ${56 - rr * 0.7}a${rr} ${rr} 0 0 0 0 ${rr * 1.4}" stroke="${g}" stroke-width="2" fill="none" opacity="${(0.8 - i * 0.22).toFixed(2)}"/>`).join('')}

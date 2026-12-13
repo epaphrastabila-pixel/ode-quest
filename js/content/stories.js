@@ -57,4 +57,13 @@ export const STORIES = {
   m6: 'The Impairment Rapids batter every signal that crosses them: currents drain its strength, rocks bend its shape and the roar of noise drowns it out. Measure each loss in decibels and keep the signal above the noise.',
   m7: 'From the Entropy Observatory, astronomers measure surprise. A rare event shines brighter than a common one. Learn to weigh information in bits and find the average uncertainty of any source.',
   m8: 'The Compression Citadel stores every message in as few bits as possible, but its walls have a limit no code can break: the entropy. Build prefix-free codes, climb their trees and reach Shannon\'s bound.',
+  // ---- ACF 255 Financial Accounting 1 ----
+  a1: 'In Market Square, every stall has a story told in money: what came in, what went out and who still owes. Learn why traders keep accounts, the journey each transaction makes, and the kinds of business around the square.',
+  a2: 'Along Report Row, bankers, suppliers, tax officers and shareholders all read the same reports and ask different questions. Learn what each one needs, then read every statement line by line.',
+  a3: 'The Standards Citadel keeps the rule book that lets a report from Kumasi be understood in London. Meet the bodies that write the rules, and the six qualities that make information worth trusting.',
+  a4: 'In Concept Grove, every set of accounts grows from the same few roots. Learn the six concepts, sort the five elements, and decide what belongs in the statements and at what amount.',
+  a5: 'Balance Bridge stands only while both sides carry the same weight. Walk across with Mr Apino\'s football shirts, and learn debit and credit so well that you never have to guess.',
+  a6: 'At Journal Junction, receipts and invoices arrive from every direction, and each one has a right track. Choose the right book, run the cash book, and keep the petty cash box honest.',
+  a7: 'Inside Ledger Keep sits the king of all books, where every entry must finally report. Open the T-accounts, post both sides, and strike a balance.',
+  a8: 'From Trial Summit you can see a whole month of business at once. If your two columns agree, the climb was sound. But some errors hide even here, and the Cooked Books are waiting.',
 };

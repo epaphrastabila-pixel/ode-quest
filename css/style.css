@@ -5,6 +5,8 @@
   --text: #0f1630; --muted: #5b6280; --accent: #6d5dfc; --good: #0f9f6e; --bad: #d64545; --warn: #b7791f;
   --navy: #0f1a3d; --teal: #14b8a6; --violet: #6d5dfc; --gold: #e9b949; --emerald: #10b981;
   --plot-grid: #e6e4f0; --plot-axis: #7b819c;
+  /* inline code chips: always a light chip with dark violet text on the light app; dark IDE panels swap these below */
+  --code-bg: #ecebfa; --code-fg: #2f2597; --code-line: #d9d5f5;
   --radius: 16px; --shadow: 0 1px 2px rgba(15, 22, 48, .06), 0 8px 24px rgba(15, 22, 48, .06);
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, sans-serif;
   --math: 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', 'Times New Roman', serif;
@@ -17,6 +19,9 @@ a { color: inherit; text-decoration: none; }
 .loading { padding: 40vh 0; text-align: center; color: var(--muted); }
 .muted { color: var(--muted); } .small { font-size: 13px; margin-top: 6px; }
 h1, h2, h3 { line-height: 1.2; margin: 0 0 8px; }
+/* every inline code chip carries its own foreground and background, so it never inherits dark text onto a dark box */
+code { font-family: ui-monospace, 'Cascadia Code', 'Fira Code', Consolas, Menlo, monospace; font-size: .92em; background: var(--code-bg); color: var(--code-fg); padding: 0 4px; border: 1px solid var(--code-line); border-radius: 5px; -webkit-box-decoration-break: clone; box-decoration-break: clone; -webkit-text-fill-color: currentColor; }
+pre code { background: none; color: inherit; padding: 0; border: 0; font-size: inherit; }
 
 /* ---------- buttons ---------- */
 .btn { border: 0; border-radius: 14px; padding: 13px 20px; font: 600 16px var(--font); cursor: pointer; color: var(--text);
@@ -258,7 +263,7 @@ table.tt th.goal { color: var(--accent); } table.tt .g { color: var(--muted); }
 .math .binom .num, .math .binom .den { border: 0; }
 
 /* ---------- C playground (keeps a dark IDE look inside the light app) ---------- */
-.cview, .ced, .term, .tout, .stepper, .stin, .pin, .stpexp, .issbox { --text: #e8ecff; --muted: #9aa3c0; --line: #2a3560; --card: #161f3d; --card2: #1d2850; --bg2: #121a33; --accent: #9d93ff; }
+.cview, .ced, .term, .tout, .stepper, .stin, .pin, .stpexp, .issbox { --text: #e8ecff; --muted: #9aa3c0; --line: #2a3560; --card: #161f3d; --card2: #1d2850; --bg2: #121a33; --accent: #9d93ff; --code-bg: #0a0f1f; --code-fg: #dbe3ff; --code-line: #2a3560; }
 .stepper { background: #0d1328; color: #e8ecff; border-radius: 14px; padding: 10px; }
 .cview, .ced pre, .ced textarea, .tout, .stpcode pre { font: 14px/1.5 ui-monospace, 'Cascadia Code', 'Fira Code', Consolas, Menlo, monospace; tab-size: 4; }
 .cview { background: #0a0f1f; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; overflow-x: auto; margin: 10px 0; white-space: pre; color: #dbe3ff; }
@@ -293,7 +298,7 @@ table.tt th.goal { color: var(--accent); } table.tt .g { color: var(--muted); }
 .stpctl { display: flex; gap: 6px; align-items: center; } .stpctl .btn { padding: 9px 12px; font-size: 14px; } .stpn { flex: 1; text-align: center; font-size: 13px; color: var(--muted); }
 .stpr { width: 100%; margin: 8px 0; accent-color: var(--accent); }
 .stpexp { background: #7c9cff14; border: 1px solid #7c9cff44; border-radius: 12px; padding: 10px 12px; min-height: 3.2em; font-size: 15px; }
-.stpexp code, .tdiff code { background: #0a0f1f; padding: 1px 5px; border-radius: 5px; font-size: 13.5px; } .stpline { font-weight: 700; margin-bottom: 4px; } code.pr { white-space: pre-wrap; color: #4ade80; }
+.stpexp code, .tdiff code { font-size: 13.5px; } .stpline { font-weight: 700; margin-bottom: 4px; } code.pr { white-space: pre-wrap; --code-fg: #4ade80; }
 .stpgrid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
 @media (min-width: 700px) { .stpgrid { grid-template-columns: 1.3fr 1fr; } }
 .stpcode pre { margin: 0; max-height: 46vh; overflow: auto; } .stpcode .ln { display: block; } .stpcode .ln em { display: inline-block; width: 2.2em; color: #4b5785; font-style: normal; }
@@ -316,7 +321,6 @@ table.tt th.goal { color: var(--accent); } table.tt .g { color: var(--muted); }
 .tacc th { border-bottom: 2px solid var(--text); padding: 5px 8px; font-size: 13px; text-align: right; } .tacc th:first-child { text-align: left; } .tacc th.nm { text-align: center; font-size: 14px; } .tacc.tb th.nm { text-align: left; }
 .tacc td { padding: 4px 8px; } .tacc .amt { text-align: right; white-space: nowrap; } .tacc:not(.tb) td:nth-child(2) { border-right: 2px solid var(--text); } .tacc.tb td { border-bottom: 1px solid var(--line); }
 .tacc .tot td { font-weight: 700; } .tacc .tot td.amt { border-top: 1px solid var(--text); border-bottom: 3px double var(--text); } .tacc .cd, .tacc .bd { color: var(--accent); font-weight: 600; } .tacc .ind { padding-left: 28px; }
-.learn code { background: #0a0f1f; padding: 1px 5px; border-radius: 5px; font-size: .92em; }
 .mem { display: flex; gap: 0; margin: 8px 0; flex-wrap: wrap; } .mem span { border: 1px solid var(--line); padding: 6px 10px; text-align: center; min-width: 44px; background: var(--card); font: 14px ui-monospace, monospace; }
 .mem span small { display: block; color: var(--muted); font-size: 11px; }
 
@@ -670,7 +674,7 @@ table.tt th.goal { color: var(--accent); } table.tt .g { color: var(--muted); }
 .arena2 { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; padding: 14px; margin-bottom: 10px; border-radius: 20px; background: linear-gradient(120deg, #0f1a3d, #2a2f7a); color: #fff; box-shadow: 0 12px 30px rgba(15, 26, 61, .25); }
 .fighter { display: flex; gap: 10px; align-items: center; min-width: 0; } .fighter > div { flex: 1; min-width: 0; } .fighter b { font-size: 14px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fighter.me svg { width: 48px; height: 48px; color: var(--hc); flex: none; } .fighter.foeb { text-align: right; } .foe { width: 64px; height: 64px; flex: none; animation: bob 1.8s ease-in-out infinite; }
-.hp { height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .15); overflow: hidden; margin: 5px 0 2px; } .hp i { display: block; height: 100%; border-radius: inherit; transition: width .5s; }
+div.hp { height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .15); overflow: hidden; margin: 5px 0 2px; } div.hp > i { display: block; height: 100%; border-radius: inherit; transition: width .5s; }
 .hph { background: linear-gradient(90deg, #10b981, #34d399); } .hpf { background: linear-gradient(90deg, #ef4444, #f97316); margin-left: auto; }
 .fighter small { font-size: 12px; color: #c9cde3; }
 .vs { display: grid; justify-items: center; gap: 4px; } .vs svg { width: 52px; height: 42px; color: var(--gold); } .vs .clock { font: 800 18px ui-monospace, monospace; color: #fff; background: rgba(0, 0, 0, .3); padding: 2px 10px; border-radius: 8px; min-width: 64px; text-align: center; } .vs .clock.low { color: #fca5a5; }
